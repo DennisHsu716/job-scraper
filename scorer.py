@@ -7,6 +7,7 @@ import json
 import math
 import os
 import re
+import time
 import requests
 
 from config import (
@@ -26,32 +27,64 @@ _semantic_disabled = False
 _profile_embedding_vec = None  # 這次執行內的記憶體快取，避免重複讀檔
 
 
+_RETRY_DELAY_RE = re.compile(r"retry in ([\d.]+)s", re.IGNORECASE)
+_MAX_BACKOFF_ROUNDS = 2  # 第一輪失敗後，最多再重試這麼多輪（都是每把 key 都試過一遍才算一輪）
+_MAX_BACKOFF_SECONDS = 20  # 單次等待上限，避免免費版建議的秒數異常長時整個卡住
+
+
 def _post_gemini_with_fallback(url: str, payload: dict, timeout: float):
     """
     依序嘗試 GEMINI_API_KEYS 裡的每一把 key（config.py 裡設定，目前是
     GEMINI_API_KEY + GEMINI_API_KEY_2，兩個不同 Google 帳號申請的，額度
-    互相獨立）。429（額度用完）、401/403（key 失效）、5xx（暫時性問題）都
-    值得換下一把繼續試；400 是請求本身有問題，換哪把 key 都一樣會壞，直接
-    回傳、不用浪費其他 key 的額度重試。
+    互相獨立）。400 是請求本身有問題，換哪把 key 都一樣會壞，直接回傳、
+    不用浪費其他 key 的額度重試。
 
-    回傳 (resp, None) 代表拿到一個「值得往下解析」的回應（可能是 200 也
-    可能是那個 400），(None, error_summary) 代表全部 key 都失敗。
+    429/5xx 這兩種其實常常只是「免費版每分鐘 20 次請求」這種短暫流量限制
+    （Gemini 錯誤訊息會附上 "Please retry in 31s" 這種秒數），不是額度真的
+    整天用完了——如果兩把 key 剛好同時撞到這種暫時性限制，等個幾秒重試就會
+    好，不該直接判定「整個服務掛了」。2026-08 實測過，一次執行大量寫入時
+    因為誤判把 fit grading 整次直接停用，導致 553 筆裡只有 23 筆真的評到分。
+
+    401/403 才是真正「這把 key 本身失效」的持續性錯誤，退避重試沒有意義。
+
+    回傳 (resp, None)：拿到一個值得往下解析的回應（200 或 400）
+    回傳 (None, "AUTH:...")：至少一把 key 是 401/403，呼叫端可以判斷為
+                             持續性失敗，考慮整次執行都停用這個功能
+    回傳 (None, "TRANSIENT:...")：全部都是暫時性錯誤（429/5xx/連線問題），
+                             重試過還是失敗，呼叫端應該只跳過這一筆，
+                             不要整次執行都停用——下一筆流量限制可能就解除了
     """
-    errors = []
-    for i, key in enumerate(GEMINI_API_KEYS):
-        try:
-            resp = requests.post(
-                url,
-                headers={"x-goog-api-key": key, "Content-Type": "application/json"},
-                json=payload,
-                timeout=timeout,
-            )
-        except requests.exceptions.Timeout:
-            raise  # 逾時是暫時性的，交給呼叫端自己決定要不要整個跳過，不在這裡吃掉
-        if resp.status_code == 200 or resp.status_code == 400:
-            return resp, None
-        errors.append(f"key{i+1}: HTTP {resp.status_code}")
-    return None, "; ".join(errors) if errors else "沒有設定任何 GEMINI_API_KEY"
+    last_errors = []
+    for attempt in range(_MAX_BACKOFF_ROUNDS + 1):
+        errors = []
+        saw_auth_failure = False
+        retry_after = 0.0
+        for i, key in enumerate(GEMINI_API_KEYS):
+            try:
+                resp = requests.post(
+                    url,
+                    headers={"x-goog-api-key": key, "Content-Type": "application/json"},
+                    json=payload,
+                    timeout=timeout,
+                )
+            except requests.exceptions.Timeout:
+                raise  # 逾時是暫時性的，交給呼叫端自己決定要不要整個跳過，不在這裡吃掉
+            if resp.status_code == 200 or resp.status_code == 400:
+                return resp, None
+            if resp.status_code in (401, 403):
+                saw_auth_failure = True
+            m = _RETRY_DELAY_RE.search(resp.text or "")
+            if m:
+                retry_after = max(retry_after, float(m.group(1)))
+            errors.append(f"key{i+1}: HTTP {resp.status_code}")
+        last_errors = errors
+        if saw_auth_failure:
+            # key 本身失效，不是流量限制，重試沒有意義，直接回報持續性失敗
+            return None, "AUTH:" + "; ".join(errors)
+        if attempt < _MAX_BACKOFF_ROUNDS:
+            wait = min(retry_after, _MAX_BACKOFF_SECONDS) if retry_after else 5.0
+            time.sleep(wait)
+    return None, "TRANSIENT:" + ("; ".join(last_errors) if last_errors else "沒有設定任何 GEMINI_API_KEY")
 
 
 def _embed_text(text: str, timeout: float = 10):
@@ -66,8 +99,11 @@ def _embed_text(text: str, timeout: float = 10):
             timeout,
         )
         if resp is None:
-            print(f"  ⚠️  Gemini embedding API 全部 key 都失敗（{error}），這次執行改用純關鍵字分數")
-            _semantic_disabled = True
+            if error.startswith("AUTH:"):
+                print(f"  ⚠️  Gemini embedding API key 失效（{error}），這次執行改用純關鍵字分數")
+                _semantic_disabled = True
+            else:
+                print(f"  ⚠️  Gemini embedding API 暫時性錯誤，重試過仍失敗，跳過這一筆（{error}）")
             return None
         if resp.status_code != 200:
             print(f"  ⚠️  Gemini embedding API 回傳 HTTP {resp.status_code}，這次執行改用純關鍵字分數")
@@ -291,8 +327,11 @@ E = 明顯不合適（等級不符、領域差太多），建議跳過
         # 重新把所有 key 試一遍浪費時間；單一 key 額度用完但還有備援可用的
         # 情況已經在 _post_gemini_with_fallback() 裡自動換下一把處理掉了
         if resp is None:
-            print(f"  ⚠️  Gemini 評分 API 全部 key 都失敗（{error}），這次執行停用 fit grading")
-            _fit_grading_disabled = True
+            if error.startswith("AUTH:"):
+                print(f"  ⚠️  Gemini 評分 API key 失效（{error}），這次執行停用 fit grading")
+                _fit_grading_disabled = True
+            else:
+                print(f"  ⚠️  Gemini 評分 API 暫時性錯誤，重試過仍失敗，跳過這一筆（{error}）")
             return "", ""
         if resp.status_code != 200:
             return "", ""
@@ -399,6 +438,19 @@ def is_intern(title: str, description: str = "") -> bool:
         "controls engineer", "instrumentation engineer",
         "plant engineer", "facilities engineer",
         "mining engineer", "petroleum engineer", "agricultural engineer",
+        # 晶片/硬體驗證（design/formal/RTL/ASIC verification）——半導體業的
+        # 硬體工程職能，跟軟體工程的「verification and validation」測試工作
+        # 是完全不同領域，關鍵字比對容易誤放（標題有 CS 通用字眼但其實是硬體
+        # 職缺）。2026-08 實測 Tenstorrent 的 Design/Formal Verification
+        # Intern 就是這種情況，Fit Grade 給了 E 但沒有在收錄階段被擋下來。
+        "design verification", "formal verification", "verification engineer",
+        "rtl verification", "asic verification", "chip verification",
+        "hardware verification", "dv engineer",
+        # 標題出現「verification」這個字，實務上幾乎都是上面這種晶片驗證職缺
+        # （"XX Verification Intern"），軟體業測試職缺標題習慣講 QA/Test/
+        # SDET，不會用這個字，所以直接排整個字風險很低，順便擋掉沒對到上面
+        # 那些明確片語的變體（例如 "Performance Verification Intern"）。
+        "verification",
     ]
     if _has_word(title_lower, exclude_domains):
         return False

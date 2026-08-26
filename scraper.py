@@ -133,21 +133,42 @@ def run():
         else:
             normal_jobs.append((score, job, track, visa_uncertain))
 
-    # Big Tech 按分數排序
-    bigtech_jobs.sort(key=lambda x: x[0], reverse=True)
-    # 一般職缺按分數排序
-    normal_jobs.sort(key=lambda x: x[0], reverse=True)
+    # career-ops 風格的推理式評分（A-E）。先在排序之前打完，讓寫入順序可以
+    # 照 Fit Grade 排（A 最先），不是只看關鍵字分數——分數高不代表 Gemini
+    # 推理過後真的適合（例如晶片驗證職缺關鍵字分數可能不低，但 Fit Grade
+    # 會給 E）。MAX_JOBS_PER_RUN 目前設很高（999）幾乎用不到，就算之後調低，
+    # 這樣排也能確保被砍掉的是 Fit Grade 較差的，不是隨機卡在分數排序後段的。
+    print("\n🎯 Fit Grade 評分中...")
+
+    def _with_grade(item):
+        score, job, track, visa_uncertain = item
+        fit_grade, fit_reason = grade_fit(job["title"], job["company"], job["description"])
+        return (score, job, track, visa_uncertain, fit_grade, fit_reason)
+
+    bigtech_jobs = [_with_grade(x) for x in bigtech_jobs]
+    normal_jobs = [_with_grade(x) for x in normal_jobs]
+
+    _GRADE_RANK = {"A": 0, "B": 1, "C": 2, "D": 3, "E": 4}
+
+    def _sort_key(item):
+        score, _job, _track, _visa, fit_grade, _reason = item
+        # 沒評到分（額度限制/呼叫失敗）排在所有有評分的後面，避免跟真正拿到
+        # E 的職缺混在一起、也避免因為排序不穩定而蓋掉本來該優先寫入的職缺
+        return (_GRADE_RANK.get(fit_grade, 5), -score)
+
+    bigtech_jobs.sort(key=_sort_key)
+    normal_jobs.sort(key=_sort_key)
 
     # 合併：Big Tech 優先，再接一般職缺
     sorted_jobs = bigtech_jobs + normal_jobs
 
     print(f"  符合條件: {len(sorted_jobs)} 個")
     print(f"  Big Tech: {len(bigtech_jobs)} 個（優先寫入）")
-    print(f"  一般職缺: {len(normal_jobs)} 個（按分數排序）")
+    print(f"  一般職缺: {len(normal_jobs)} 個（按 Fit Grade → 分數排序）")
     print(f"\n✍️  寫入 Notion（上限 {MAX_JOBS_PER_RUN} 筆）...\n")
 
     # 5. 寫入
-    for score, job, track, visa_uncertain in sorted_jobs:
+    for score, job, track, visa_uncertain, fit_grade, fit_reason in sorted_jobs:
         total_written = stats["written_jobs"] + stats["written_bigtech"]
         if total_written >= MAX_JOBS_PER_RUN:
             print(f"\n⏹️  已達上限 {MAX_JOBS_PER_RUN} 筆，停止寫入")
@@ -156,17 +177,12 @@ def run():
         title = job["title"]
         company = job["company"]
         url = job["url"]
-        description = job["description"]
 
         why = build_why_it_fits(title, company, track, score)
         notes = build_posted_note(job)
         if visa_uncertain:
             visa_note = "❓ JD 提到 sponsor 附近有否定詞，可能不贊助簽證，投之前務必確認"
             notes = f"{visa_note} {notes}".strip() if notes else visa_note
-
-        # career-ops 風格的推理式評分，只在職缺已經通過篩選、確定要寫進 Notion
-        # 才打這支 LLM API（不是每一筆候選職缺都打，額度撐不住）
-        fit_grade, fit_reason = grade_fit(title, company, description)
 
         success = write_job(
             role=f"{title} @ {company}",
