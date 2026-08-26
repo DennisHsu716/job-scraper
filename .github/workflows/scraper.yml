@@ -1,0 +1,53 @@
+name: Job Scraper
+
+on:
+  schedule:
+    # 15:00 UTC = 8:00 AM 太平洋日光節約時間（PDT，夏令，UTC-7）。
+    # 冬令時間（PST，UTC-8）會變成早上 7 點，差 1 小時；GitHub Actions 的 cron
+    # 只認 UTC，沒有時區換算。想精準對齊全年 8am 太平洋時間，11 月／3 月日光
+    # 節約切換時手動把這行改成 16:00 UTC / 15:00 UTC。
+    - cron: "0 15 * * *"
+  workflow_dispatch: {}
+
+concurrency:
+  group: job-scraper
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run scraper
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+        run: python3 scraper.py
+
+      # 快取檔案（分批進度、已知公司、評分快取）要存回 repo，下次執行才接得上，
+      # 不然 GitHub Actions 每次都是全新機器，分批機制會失效、Gemini 額度也會
+      # 因為重複打 API 而浪費。
+      - name: Commit updated cache files
+        run: |
+          git config user.name "job-scraper-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add batch_state.json workday_cache.json discovered_slugs.json \
+                  ats_directory_cache.json job_score_cache.json \
+                  profile_embedding_cache.json 2>/dev/null || true
+          git diff --cached --quiet || git commit -m "chore: update scraper cache [skip ci]"
+          git push

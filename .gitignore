@@ -1,0 +1,23 @@
+# 金鑰／機密（絕對不要 commit）
+.env
+
+# Python
+__pycache__/
+*.pyc
+
+# macOS
+.DS_Store
+
+# 本機專用工具（gh CLI 二進位檔，不用進版控）
+.local-bin/
+.gh-config/
+
+# 個人文件（履歷全文已經抽成 config.py 裡的 DENNIS_RESUME_TEXT，
+# 這裡的原始檔只是本機備份，不需要放進 repo）
+ShaoHuang_Hsu(SWE).pdf
+cover_letter_SWE_template.docx
+
+# 本機 log / IDE 專案檔
+scraper_run.log
+job_scraper.code-workspace
+link_check_results.json

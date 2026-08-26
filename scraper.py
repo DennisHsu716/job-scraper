@@ -1,0 +1,212 @@
+"""
+scraper.py — 主執行入口
+用法: python3 scraper.py
+"""
+
+from config import MAX_JOBS_PER_RUN
+from scrapers import (
+    scrape_github_lists,
+    scrape_greenhouse,
+    scrape_ashby,
+    scrape_lever,
+    scrape_workday,
+    scrape_workable,
+    scrape_smartrecruiters,
+    scrape_oracle_hcm,
+    scrape_remoteok,
+    scrape_aijobs,
+    scrape_big_tech,
+    scrape_big_tech_extended,
+    scrape_simplify,
+    scrape_jobspy,
+    discover_slugs_from_workatastartup,
+)
+from scorer import should_include, grade_fit
+from notion_writer import get_existing_urls, write_job, build_why_it_fits, build_posted_note, is_big_tech
+
+
+def deduplicate(jobs: list[dict]) -> list[dict]:
+    seen_urls = set()
+    unique = []
+    for job in jobs:
+        url = job.get("url", "")
+        if url and url not in seen_urls:
+            seen_urls.add(url)
+            unique.append(job)
+    return unique
+
+
+def run():
+    print("\n🔍 Job Scraper 啟動\n" + "=" * 50)
+
+    # 0. 自動發現新的 Ashby / Workday / Greenhouse 公司
+    discover_slugs_from_workatastartup()
+
+    # 1. 抓所有來源
+    print("📡 爬取各來源...")
+    all_jobs = []
+
+    sources = [
+        ("GitHub 清單", scrape_github_lists),
+        ("Greenhouse", scrape_greenhouse),
+        ("Ashby", scrape_ashby),
+        ("Lever", scrape_lever),
+        ("Workday", scrape_workday),
+        ("Workable", scrape_workable),
+        ("SmartRecruiters", scrape_smartrecruiters),
+        ("Oracle Cloud HCM", scrape_oracle_hcm),
+        ("RemoteOK", scrape_remoteok),
+        ("AI Jobs", scrape_aijobs),
+        ("Big Tech", scrape_big_tech),
+        ("Big Tech 擴充", scrape_big_tech_extended),
+        ("Indeed + Google (JobSpy)", scrape_jobspy),
+        ("Simplify", scrape_simplify),
+    ]
+
+    for name, scraper in sources:
+        try:
+            results = scraper()
+            print(f"  ✓ {name}: {len(results)} 個原始職缺")
+            all_jobs.extend(results)
+        except Exception as e:
+            print(f"  ✗ {name}: 失敗 ({e})")
+
+    # 2. 去重
+    all_jobs = deduplicate(all_jobs)
+    print(f"\n📋 去重後共 {len(all_jobs)} 個職缺")
+
+    # 3. 抓 Notion 已存在的 URL
+    print("📂 檢查 Notion 已存在職缺...")
+    existing_urls = get_existing_urls()
+    print(f"  已存在 {len(existing_urls)} 筆")
+
+    # 4. 先評分所有候選
+    print("\n🔢 評分中...")
+    stats = {
+        "written_jobs": 0,
+        "written_bigtech": 0,
+        "skipped_existing": 0,
+        "skipped_low_score": 0,
+        "skipped_not_intern": 0,
+        "skipped_wrong_cycle": 0,
+        "skipped_not_us": 0,
+        "skipped_hard_exclude": 0,
+        "failed": 0,
+    }
+
+    bigtech_jobs = []   # Big Tech 職缺（優先寫入）
+    normal_jobs = []    # 一般職缺（按分數排序）
+
+    for job in all_jobs:
+        title = job["title"]
+        company = job["company"]
+        url = job["url"]
+        description = job["description"]
+        location = job.get("location", "")
+
+        # 跳過已存在
+        if url in existing_urls:
+            stats["skipped_existing"] += 1
+            continue
+
+        # 評分（location 有的話會拿去檢查是不是美國職缺；url 也會一起檢查，
+        # 因為 Workday 多地點職缺常常 location 欄位只顯示「2 Locations」，
+        # 抓不到真正地名，但網址本身通常有內嵌地點 slug）
+        include, score, track, reason, visa_uncertain = should_include(title, description, location, url)
+
+        if not include:
+            if reason == "wrong_cycle":
+                stats["skipped_wrong_cycle"] += 1
+            elif reason == "not_us":
+                stats["skipped_not_us"] += 1
+            elif reason == "hard_exclude":
+                stats["skipped_hard_exclude"] += 1
+            elif reason == "low_score":
+                stats["skipped_low_score"] += 1
+            else:
+                stats["skipped_not_intern"] += 1
+            continue
+
+        # 分流：Big Tech 優先，其他按分數
+        if is_big_tech(company):
+            bigtech_jobs.append((score, job, track, visa_uncertain))
+        else:
+            normal_jobs.append((score, job, track, visa_uncertain))
+
+    # Big Tech 按分數排序
+    bigtech_jobs.sort(key=lambda x: x[0], reverse=True)
+    # 一般職缺按分數排序
+    normal_jobs.sort(key=lambda x: x[0], reverse=True)
+
+    # 合併：Big Tech 優先，再接一般職缺
+    sorted_jobs = bigtech_jobs + normal_jobs
+
+    print(f"  符合條件: {len(sorted_jobs)} 個")
+    print(f"  Big Tech: {len(bigtech_jobs)} 個（優先寫入）")
+    print(f"  一般職缺: {len(normal_jobs)} 個（按分數排序）")
+    print(f"\n✍️  寫入 Notion（上限 {MAX_JOBS_PER_RUN} 筆）...\n")
+
+    # 5. 寫入
+    for score, job, track, visa_uncertain in sorted_jobs:
+        total_written = stats["written_jobs"] + stats["written_bigtech"]
+        if total_written >= MAX_JOBS_PER_RUN:
+            print(f"\n⏹️  已達上限 {MAX_JOBS_PER_RUN} 筆，停止寫入")
+            break
+
+        title = job["title"]
+        company = job["company"]
+        url = job["url"]
+        description = job["description"]
+
+        why = build_why_it_fits(title, company, track, score)
+        notes = build_posted_note(job)
+        if visa_uncertain:
+            visa_note = "❓ JD 提到 sponsor 附近有否定詞，可能不贊助簽證，投之前務必確認"
+            notes = f"{visa_note} {notes}".strip() if notes else visa_note
+
+        # career-ops 風格的推理式評分，只在職缺已經通過篩選、確定要寫進 Notion
+        # 才打這支 LLM API（不是每一筆候選職缺都打，額度撐不住）
+        fit_grade, fit_reason = grade_fit(title, company, description)
+
+        success = write_job(
+            role=f"{title} @ {company}",
+            company=company,
+            job_url=url,
+            track=track,
+            possibility=score,
+            why_it_fits=why,
+            notes=notes,
+            fit_grade=fit_grade,
+            fit_reason=fit_reason,
+        )
+
+        if success:
+            destination = "Big Tech Watchlist" if is_big_tech(company) else "Job Applications"
+            tag = "🏢" if is_big_tech(company) else "✅"
+            grade_tag = f" [{fit_grade}]" if fit_grade else ""
+            print(f"  {tag} [{track}] {score}分{grade_tag} | {company} — {title} → {destination}")
+            if is_big_tech(company):
+                stats["written_bigtech"] += 1
+            else:
+                stats["written_jobs"] += 1
+        else:
+            print(f"  ❌ 寫入失敗: {company} — {title}")
+            stats["failed"] += 1
+
+    # 6. 摘要
+    print("\n" + "=" * 50)
+    print("📊 執行結果摘要")
+    print(f"  新增職缺 (Job Applications): {stats['written_jobs']}")
+    print(f"  新增職缺 (Big Tech Watchlist): {stats['written_bigtech']}")
+    print(f"  跳過 (已存在): {stats['skipped_existing']}")
+    print(f"  跳過 (非 intern / 標題不符): {stats['skipped_not_intern']}")
+    print(f"  跳過 (週期不符): {stats['skipped_wrong_cycle']}")
+    print(f"  跳過 (非美國地區): {stats['skipped_not_us']}")
+    print(f"  跳過 (硬性排除關鍵字): {stats['skipped_hard_exclude']}")
+    print(f"  跳過 (分數不足): {stats['skipped_low_score']}")
+    print(f"  寫入失敗: {stats['failed']}")
+    print("=" * 50 + "\n")
+
+
+if __name__ == "__main__":
+    run()
