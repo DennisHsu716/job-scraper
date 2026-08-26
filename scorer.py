@@ -1,0 +1,635 @@
+"""
+scorer.py — 關鍵字評分 + track 判斷 + semantic scoring
+"""
+
+import hashlib
+import json
+import math
+import os
+import re
+import requests
+
+from config import (
+    CV_SKILLS, HARD_EXCLUDE, MIN_SCORE, TRACK_KEYWORDS, ALLOWED_CYCLES, INTERN_KEYWORDS,
+    GEMINI_API_KEYS, GEMINI_EMBEDDING_URL, GEMINI_EMBEDDING_MODEL,
+    GEMINI_GENERATIVE_URL,
+    SEMANTIC_WEIGHT, DENNIS_PROFILE_TEXT, DENNIS_RESUME_TEXT,
+    VISA_NEGATION_WORDS, VISA_PROXIMITY_WINDOW,
+)
+
+# ─── Semantic scoring（Gemini embedding）──────────────────────────────────────
+_PROFILE_EMBEDDING_CACHE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "profile_embedding_cache.json")
+
+# 如果這次執行 API 掛了（全部 key 都失敗、網路問題...），就整次直接停用語意評分，
+# 不要每一筆職缺都重試一次浪費時間，直接 fallback 回純關鍵字分數
+_semantic_disabled = False
+_profile_embedding_vec = None  # 這次執行內的記憶體快取，避免重複讀檔
+
+
+def _post_gemini_with_fallback(url: str, payload: dict, timeout: float):
+    """
+    依序嘗試 GEMINI_API_KEYS 裡的每一把 key（config.py 裡設定，目前是
+    GEMINI_API_KEY + GEMINI_API_KEY_2，兩個不同 Google 帳號申請的，額度
+    互相獨立）。429（額度用完）、401/403（key 失效）、5xx（暫時性問題）都
+    值得換下一把繼續試；400 是請求本身有問題，換哪把 key 都一樣會壞，直接
+    回傳、不用浪費其他 key 的額度重試。
+
+    回傳 (resp, None) 代表拿到一個「值得往下解析」的回應（可能是 200 也
+    可能是那個 400），(None, error_summary) 代表全部 key 都失敗。
+    """
+    errors = []
+    for i, key in enumerate(GEMINI_API_KEYS):
+        try:
+            resp = requests.post(
+                url,
+                headers={"x-goog-api-key": key, "Content-Type": "application/json"},
+                json=payload,
+                timeout=timeout,
+            )
+        except requests.exceptions.Timeout:
+            raise  # 逾時是暫時性的，交給呼叫端自己決定要不要整個跳過，不在這裡吃掉
+        if resp.status_code == 200 or resp.status_code == 400:
+            return resp, None
+        errors.append(f"key{i+1}: HTTP {resp.status_code}")
+    return None, "; ".join(errors) if errors else "沒有設定任何 GEMINI_API_KEY"
+
+
+def _embed_text(text: str, timeout: float = 10):
+    """呼叫 Gemini embedding API，回傳向量（list[float]）。失敗回傳 None。"""
+    global _semantic_disabled
+    if _semantic_disabled or not GEMINI_API_KEYS:
+        return None
+    try:
+        resp, error = _post_gemini_with_fallback(
+            GEMINI_EMBEDDING_URL,
+            {"model": GEMINI_EMBEDDING_MODEL, "content": {"parts": [{"text": text[:8000]}]}},
+            timeout,
+        )
+        if resp is None:
+            print(f"  ⚠️  Gemini embedding API 全部 key 都失敗（{error}），這次執行改用純關鍵字分數")
+            _semantic_disabled = True
+            return None
+        if resp.status_code != 200:
+            print(f"  ⚠️  Gemini embedding API 回傳 HTTP {resp.status_code}，這次執行改用純關鍵字分數")
+            print(f"       {resp.text[:300]}")
+            _semantic_disabled = True
+            return None
+        values = resp.json().get("embedding", {}).get("values")
+        if not values:
+            print("  ⚠️  Gemini embedding API 回傳格式跟預期不同，這次執行改用純關鍵字分數")
+            _semantic_disabled = True
+            return None
+        return values
+    except Exception as e:
+        print(f"  ⚠️  Gemini embedding API 呼叫失敗（{type(e).__name__}: {e}），這次執行改用純關鍵字分數")
+        _semantic_disabled = True
+        return None
+
+
+def _cosine_similarity(a: list[float], b: list[float]) -> float:
+    if not a or not b or len(a) != len(b):
+        return 0.0
+    dot = sum(x * y for x, y in zip(a, b))
+    norm_a = math.sqrt(sum(x * x for x in a))
+    norm_b = math.sqrt(sum(y * y for y in b))
+    if norm_a == 0 or norm_b == 0:
+        return 0.0
+    return dot / (norm_a * norm_b)
+
+
+def _load_profile_cache() -> dict:
+    try:
+        with open(_PROFILE_EMBEDDING_CACHE_PATH, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def _save_profile_cache(data: dict) -> None:
+    try:
+        with open(_PROFILE_EMBEDDING_CACHE_PATH, "w", encoding="utf-8") as f:
+            json.dump(data, f)
+    except Exception:
+        pass
+
+
+def _get_profile_embedding():
+    """
+    取得 Dennis 的 profile embedding。
+    優先用磁碟快取（履歷/DENNIS_PROFILE_TEXT 沒改的話不用重打 API），
+    內容一變（用文字的 hash 判斷）就自動重新計算。
+    """
+    global _profile_embedding_vec
+    if _profile_embedding_vec is not None:
+        return _profile_embedding_vec
+
+    text_hash = hashlib.sha256(DENNIS_PROFILE_TEXT.encode("utf-8")).hexdigest()
+    cache = _load_profile_cache()
+    if cache.get("text_hash") == text_hash and cache.get("embedding"):
+        _profile_embedding_vec = cache["embedding"]
+        return _profile_embedding_vec
+
+    embedding = _embed_text(DENNIS_PROFILE_TEXT)
+    if embedding:
+        _profile_embedding_vec = embedding
+        _save_profile_cache({"text_hash": text_hash, "embedding": embedding})
+    return _profile_embedding_vec
+
+
+_JOB_SCORE_CACHE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "job_score_cache.json")
+_job_score_cache = None  # 這次執行內只讀一次檔，記憶體快取
+
+
+def _job_key(title: str, description: str) -> str:
+    return hashlib.sha256(f"{title}|{description[:2000]}".encode("utf-8")).hexdigest()
+
+
+def _load_job_score_cache() -> dict:
+    """
+    快取「職缺內容 hash → 語意分數 / 推理評分」，避免同一個職缺每次重跑都
+    重打一次 Gemini API。
+
+    背景：should_include() 裡 semantic_score() 排在分數門檻(MIN_SCORE)之前，
+    只要職缺通過 intern/週期/美國地區/硬性排除這四關就會打一次 embedding，
+    不管最後有沒有真的達標。「通過前四關但分數不到門檻」的職缺永遠不會被
+    寫進 Notion，也就永遠不會被 get_existing_urls() 那層去重擋掉——沒有這層
+    快取的話，這種職缺會一直、每次重跑都被重複打 API，公司池擴大之後
+    （job-board-aggregator 幾千家）這個成本會愈來愈明顯。grade_fit() 的結果
+    也一併快取，理由類似（雖然它主要靠 existing_urls 擋掉重複，但 Notion
+    寫入失敗那種邊界情況還是可能重打）。
+
+    scores 用 DENNIS_PROFILE_TEXT 的 hash 當命名空間，grades 用
+    PROFILE+RESUME 兩份文字的 hash——履歷或摘要一改，對應那部分快取就整包
+    作廢重算，不會用到跟新內容對不上的舊分數。兩個命名空間各自獨立失效，
+    互不影響。
+    """
+    global _job_score_cache
+    if _job_score_cache is not None:
+        return _job_score_cache
+
+    try:
+        with open(_JOB_SCORE_CACHE_PATH, "r", encoding="utf-8") as f:
+            cache = json.load(f)
+    except Exception:
+        cache = {}
+
+    profile_hash = hashlib.sha256(DENNIS_PROFILE_TEXT.encode("utf-8")).hexdigest()
+    if cache.get("profile_hash") != profile_hash:
+        cache["profile_hash"] = profile_hash
+        cache["scores"] = {}
+
+    grade_profile_hash = hashlib.sha256((DENNIS_PROFILE_TEXT + DENNIS_RESUME_TEXT).encode("utf-8")).hexdigest()
+    if cache.get("grade_profile_hash") != grade_profile_hash:
+        cache["grade_profile_hash"] = grade_profile_hash
+        cache["grades"] = {}
+
+    cache.setdefault("scores", {})
+    cache.setdefault("grades", {})
+    _job_score_cache = cache
+    return cache
+
+
+def _save_job_score_cache() -> None:
+    try:
+        with open(_JOB_SCORE_CACHE_PATH, "w", encoding="utf-8") as f:
+            json.dump(_job_score_cache, f)
+    except Exception:
+        pass
+
+
+def semantic_score(title: str, description: str):
+    """
+    回傳 0-100 的語意相似度分數（職缺內容 vs 你的技能/經歷）。
+    API 用不了就回傳 None，外層要自動退回純關鍵字分數，不能讓整支程式壞掉。
+    結果會依職缺內容快取起來，見 _load_job_score_cache() 的說明。
+    """
+    profile_vec = _get_profile_embedding()
+    if not profile_vec:
+        return None
+
+    cache = _load_job_score_cache()
+    key = _job_key(title, description)
+    if key in cache["scores"]:
+        return cache["scores"][key]
+
+    job_vec = _embed_text(f"{title}. {description[:2000]}" if description else title)
+    if not job_vec:
+        return None
+    similarity = _cosine_similarity(profile_vec, job_vec)
+    score = max(0, min(100, round(similarity * 100)))
+
+    cache["scores"][key] = score
+    _save_job_score_cache()
+    return score
+
+
+_fit_grading_disabled = False
+_VALID_GRADES = {"A", "B", "C", "D", "E"}
+
+
+def grade_fit(title: str, company: str, description: str) -> tuple[str, str]:
+    """
+    借鑑 career-ops 的做法：不是關鍵字/向量比對，是把職缺內容跟履歷摘要一起
+    丟給會推理的生成模型，讓它判斷「這個人適不適合投這個職缺」，回傳單一
+    A-E 等第 + 一句話理由，寫進 Notion 給 Dennis 自己判斷要不要投。
+    這跟 score_jd() / semantic_score() 是互補、不是取代——那兩個決定「收不
+    收錄」，這個只在職缺已經通過篩選、準備寫進 Notion 時才呼叫，多一個訊號。
+
+    很多來源（Workday/SmartRecruiters/Oracle HCM）為了省 request 沒有回傳
+    description，這種情況只能靠 title + company 判斷，準確度會比較低，
+    prompt 裡有明講這個限制，讓模型自己拿捏保守給分。
+
+    失敗（額度用完、網路問題、回傳格式不對）回傳 ("", "")，呼叫端要能接受
+    「這次沒有評分」，不能讓整支程式壞掉；失敗一次之後這次執行就不再重試，
+    邏輯跟 _embed_text() 的 _semantic_disabled 一樣。
+    """
+    global _fit_grading_disabled
+    if _fit_grading_disabled or not GEMINI_API_KEYS:
+        return "", ""
+
+    cache = _load_job_score_cache()
+    key = _job_key(f"{company}|{title}", description)
+    if key in cache["grades"]:
+        cached = cache["grades"][key]
+        return cached["grade"], cached["reason"]
+
+    jd_text = description[:4000].strip() if description else "(這個來源沒有附職缺全文，只能看標題判斷)"
+    prompt = f"""你是一個幫美國碩士生篩選實習職缺的助理。這個人的求職意圖：
+
+{DENNIS_PROFILE_TEXT}
+
+完整履歷：
+
+{DENNIS_RESUME_TEXT}
+
+現在要評估這個職缺是否值得投遞：
+職稱：{title}
+公司：{company}
+職缺內容：{jd_text}
+
+請用推理判斷（不是關鍵字比對）這個人的背景跟這個職缺的契合度，考慮：技能/經歷
+是否對得上、資歷等級是否合適（不要是資深職缺）、這個 track 是否符合他想找的
+方向。給一個 A-E 的等第：
+A = 非常適合，強烈建議投
+B = 適合，值得投
+C = 普通，有空再投
+D = 契合度低，優先度低
+E = 明顯不合適（等級不符、領域差太多），建議跳過
+
+只輸出 JSON，格式：{{"grade": "A", "reason": "一句話中文理由，20字以內"}}"""
+
+    try:
+        resp, error = _post_gemini_with_fallback(
+            GEMINI_GENERATIVE_URL,
+            {
+                "contents": [{"parts": [{"text": prompt}]}],
+                "generationConfig": {"responseMimeType": "application/json"},
+            },
+            timeout=45,
+        )
+        # 全部 key 都失敗（額度都用完/都設定錯）就整次執行停用，不用每一筆都
+        # 重新把所有 key 試一遍浪費時間；單一 key 額度用完但還有備援可用的
+        # 情況已經在 _post_gemini_with_fallback() 裡自動換下一把處理掉了
+        if resp is None:
+            print(f"  ⚠️  Gemini 評分 API 全部 key 都失敗（{error}），這次執行停用 fit grading")
+            _fit_grading_disabled = True
+            return "", ""
+        if resp.status_code != 200:
+            return "", ""
+        candidates = resp.json().get("candidates", [])
+        if not candidates:
+            return "", ""
+        raw = candidates[0]["content"]["parts"][0]["text"]
+        parsed = json.loads(raw)
+        grade = str(parsed.get("grade", "")).strip().upper()
+        reason = str(parsed.get("reason", "")).strip()
+        if grade not in _VALID_GRADES:
+            return "", ""
+        cache["grades"][key] = {"grade": grade, "reason": reason}
+        _save_job_score_cache()
+        return grade, reason
+    except requests.exceptions.Timeout:
+        # 單筆逾時是暫時性的（生成模型比 embedding 慢，偶爾會拖超過），
+        # 只跳過這一筆，不要整次執行都停用
+        return "", ""
+    except Exception as e:
+        print(f"  ⚠️  Gemini 評分 API 呼叫失敗（{type(e).__name__}: {e}），這次執行停用 fit grading")
+        _fit_grading_disabled = True
+        return "", ""
+
+
+def _has_word(text: str, keywords: list) -> bool:
+    """
+    用 word-boundary 比對是不是有出現「整個字」，而不是純子字串比對。
+    純子字串比對(`kw in text`)會把 "intern" 誤判成 "international" 的一部分、
+    "sales" 誤判成 "salesforce" 的一部分、"lead" 誤判成 "leadership" 的一部分，
+    造成一堆該收的職缺被誤刪、不該收的職缺卻通過。
+    """
+    return any(re.search(r"\b" + re.escape(kw) + r"\b", text) for kw in keywords)
+
+
+def is_intern(title: str, description: str = "") -> bool:
+    """判斷是不是 intern 職缺 — 只看 title"""
+    title_lower = title.lower()
+
+    # title 裡有 intern 關鍵字才算
+    intern_title_keywords = [
+        "intern", "internship", "co-op", "coop", "student"
+    ]
+    if not _has_word(title_lower, intern_title_keywords):
+        return False
+
+    # 職位層級排除
+    exclude_seniority = [
+        "senior", "staff", "principal", "lead", "manager",
+        "director", "head of", "vp", "vice president",
+        "engineer ii", "engineer iii", "engineer iv",
+        "sde ii", "sde iii", "l4", "l5", "l6",
+        "phd", "ph.d",  # 標題本身就寫明要 PhD 的職缺不要
+    ]
+    if _has_word(title_lower, exclude_seniority):
+        return False
+
+    # 職能領域排除（非技術類）
+    exclude_domains = [
+        # 財務/會計
+        "accounting", "accountant", "finance", "financial", "audit",
+        "tax", "treasury", "bookkeeping", "controller",
+        # 法務/合規
+        "legal", "compliance", "paralegal", "attorney", "counsel",
+        "regulatory",
+        # 人資/行政
+        "human resources", "hr", "recruiting", "talent acquisition",
+        "payroll", "benefits", "office admin", "administrative",
+        "executive assistant",
+        # 行銷/銷售
+        "marketing", "sales", "business development", "account executive",
+        "copywriting", "content writer", "social media", "seo",
+        "public relations", "pr",
+        # 其他非技術
+        "graphic design", "graphic designer", "ux writer",
+        "customer success", "customer support", "customer service",
+        "operations analyst", "supply chain", "logistics",
+        "healthcare", "clinical", "nursing", "nurse", "pharmacy", "pharmacist",
+        "radiology", "radiologic", "respiratory therapy", "surgical tech",
+        "medical laboratory", "phlebotomist", "dietitian", "physical therapy",
+        "occupational therapy",
+        # 學生事務/行政類（跟前面「人資/行政」是同一種性質，但這些是校園/
+        # 醫院常見的職稱型態，另外列出來比較好維護）
+        "student success", "student affairs", "student advisor",
+        "scholar intern",
+        # 非軟體工程領域（機械/土木/化工/環工/工業/材料/生醫/航太...），
+        # 用完整詞比對不會誤傷「machine learning」（machine ≠ mechanical，
+        # 沒有共用單字），也不會誤傷含 "hardware" 但其實是軟體職缺的標題
+        # （例如 "Software Engineer Intern - AI Hardware Infrastructure"
+        # 不會命中 "hardware engineer" 這個完整片語）
+        "mechanical engineer", "mechanical engineering",
+        "civil engineer", "civil engineering",
+        "chemical engineer", "chemical engineering",
+        "process engineer", "process engineering", "process innovation",
+        "environmental engineer", "environmental engineering",
+        "environmental science", "environmental health",
+        "industrial engineer", "industrial engineering",
+        "manufacturing engineer", "manufacturing technician",
+        "materials engineer", "materials science",
+        "biomedical engineer", "biomedical engineering",
+        "aerospace engineer", "aerospace engineering",
+        "structural engineer", "structural engineering",
+        "hardware engineer", "electrical engineer", "electronics engineer",
+        "controls engineer", "instrumentation engineer",
+        "plant engineer", "facilities engineer",
+        "mining engineer", "petroleum engineer", "agricultural engineer",
+    ]
+    if _has_word(title_lower, exclude_domains):
+        return False
+
+    return True
+
+
+def is_allowed_cycle(title: str, description: str = "") -> bool:
+    """判斷週期是否在允許範圍內"""
+    text = (title + " " + description).lower()
+
+    # 明確是 Fall 2026 → 直接排除
+    if "fall 2026" in text or "autumn 2026" in text:
+        return False
+
+    # 如果完全沒提到特定週期，預設允許（rolling 職缺）
+    cycle_mentions = ["summer", "spring", "fall", "winter", "2026", "2027", "2028"]
+    if not any(c in text for c in cycle_mentions):
+        return True
+
+    return any(cycle in text for cycle in ALLOWED_CYCLES)
+
+
+US_STATE_CODES = {
+    "AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "FL", "GA", "HI", "ID",
+    "IL", "IN", "IA", "KS", "KY", "LA", "ME", "MD", "MA", "MI", "MN", "MS",
+    "MO", "MT", "NE", "NV", "NH", "NJ", "NM", "NY", "NC", "ND", "OH", "OK",
+    "OR", "PA", "RI", "SC", "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV",
+    "WI", "WY", "DC",
+}
+
+# 網址常用完整州名而不是縮寫（例如 .../job/Overland-Park-Kansas/...），
+# 縮寫清單比對不到，要另外準備一份完整州名清單。
+# 不放 "georgia"：跟國家喬治亞同名，會把 Tbilisi, Georgia 這種職缺誤判成
+# 美國喬治亞州；真正的喬治亞州職缺幾乎都還有 "GA" 縮寫或 "United States"
+# 可以比對到，拿掉全名不影響收錄率，卻能避開這個誤判。
+US_STATE_NAMES = {
+    "alabama", "alaska", "arizona", "arkansas", "california", "colorado",
+    "connecticut", "delaware", "florida", "hawaii", "idaho",
+    "illinois", "indiana", "iowa", "kansas", "kentucky", "louisiana",
+    "maine", "maryland", "massachusetts", "michigan", "minnesota",
+    "mississippi", "missouri", "montana", "nebraska", "nevada",
+    "new hampshire", "new jersey", "new mexico", "new york",
+    "north carolina", "north dakota", "ohio", "oklahoma", "oregon",
+    "pennsylvania", "rhode island", "south carolina", "south dakota",
+    "tennessee", "texas", "utah", "vermont", "virginia", "washington",
+    "west virginia", "wisconsin", "wyoming",
+}
+
+_UNINFORMATIVE_LOCATION = re.compile(r"^\s*\d+\s*locations?\s*$", re.I)
+
+# 墨西哥的下加利福尼亞州（Baja California / Baja California Sur）字面上包含
+# "California"，會被誤判成美國加州，比對前先置換掉（跟原本 is_us_based
+# 舊版就有的 New Mexico / Indianapolis 那種guard是同一種手法，只是方向相反：
+# 這次是「外國地名剛好包含美國州名」，不是「美國地名剛好包含外國關鍵字」）
+_MEXICO_BAJA_GUARD = re.compile(r"\bbaja california( sur)?\b", re.I)
+
+
+def _has_us_signal(text: str) -> bool:
+    # 把常見分隔符號換成空格，這樣「-TX-」「/TX/」這種夾在網址裡的州名縮寫
+    # 也能用同一套 word-boundary 規則比對到（見下面 url fallback 的說明）
+    normalized = re.sub(r"[-_/]", " ", text)
+    normalized = _MEXICO_BAJA_GUARD.sub(" ", normalized)
+    if re.search(r"\bunited states\b|\busa\b|\bu\.s\.a?\.\b|\bremote\b", normalized, re.I):
+        return True
+    for name in US_STATE_NAMES:
+        if re.search(rf"\b{re.escape(name)}\b", normalized, re.I):
+            return True
+    # 州名縮寫要用原始大小寫比對（不能 lower）：像 IN／OR／CO／HI／MA／PA／DE
+    # 這些州名縮寫剛好也是常見英文單字，全部轉小寫比對會大量誤判
+    for code in US_STATE_CODES:
+        if re.search(rf"\b{code}\b", normalized):
+            return True
+    return False
+
+
+def is_us_based(title: str, description: str, location: str = "", url: str = "") -> bool:
+    """
+    只接受美國本土或 Remote。
+
+    改用白名單邏輯：要找到明確的美國訊號（州名縮寫、"United States"、"Remote"）
+    才收，而不是列一份「不是美國的地方」的清單去排除。原本是黑名單排除法，
+    但這份清單永遠列不完（實測發現漏了 Malaysia、Thailand、Philippines、
+    Vietnam、Israel、Belgium、Portugal、Sweden、UAE、Chile、Colombia、
+    Costa Rica、Türkiye、Slovakia... 一堆），沒中黑名單的職缺就會被當成
+    「預設是美國」而誤收。加了 SmartRecruiters / Oracle HCM 這種本身就是
+    跨國大公司的來源後問題特別明顯——實測 Western Digital / onsemi / Bosch
+    抓到的職缺有一半以上其實是海外據點。白名單「找不到美國訊號就排除」更穩，
+    不用一直追加國家清單。
+
+    location 抓不到明確地名時（例如 Workday 常見的 locationsText: "2 Locations"
+    這種完全看不出實際地點的通用字串），退回檢查 url——job 詳細頁的網址本身
+    （externalPath）通常會內嵌真實地點 slug，例如
+    .../job/Laval-Quebec/Process-Innovation-Design-Intern_R102755，
+    比 location 欄位本身更準（實測案例：Altasciences 一個職缺同時列在
+    Laval, Quebec 跟 Overland Park, Kansas，locationsText 只顯示
+    「2 Locations」，靠 url 才抓到 quebec）。
+    """
+    loc = (location or "").strip()
+    if loc and not _UNINFORMATIVE_LOCATION.match(loc):
+        return _has_us_signal(loc)
+
+    return _has_us_signal(f"{title} {description} {url}")
+
+
+def has_uncertain_visa_language(title: str, description: str) -> bool:
+    """
+    寬鬆偵測："sponsor" 前後 VISA_PROXIMITY_WINDOW 個字內出現否定詞
+    （not/no/unable/without/cannot/won't...），語意上可能是拒絕贊助。
+
+    不會拿來排除職缺（誤殺風險太高，常見的 EEO 標準問卷句也會命中），
+    只回傳 True/False，讓呼叫端自己決定要不要標記在 Notes 提醒使用者確認。
+    """
+    words = re.findall(r"[a-z']+", (title + " " + description).lower())
+    sponsor_idxs = [i for i, w in enumerate(words) if w.startswith("sponsor")]
+    if not sponsor_idxs:
+        return False
+
+    negation_set = set(VISA_NEGATION_WORDS)
+    negation_idxs = [i for i, w in enumerate(words) if w in negation_set]
+    if not negation_idxs:
+        return False
+
+    for si in sponsor_idxs:
+        for ni in negation_idxs:
+            if abs(si - ni) <= VISA_PROXIMITY_WINDOW:
+                return True
+    return False
+
+
+def score_jd(title: str, description: str) -> int:
+    """
+    關鍵字評分，回傳 0-100 分
+    0 = 硬性排除
+    50 以下 = 不收錄
+    """
+    text = (title + " " + description).lower()
+
+    # 硬性排除 → 直接回傳 0
+    for phrase in HARD_EXCLUDE:
+        if phrase in text:
+            return 0
+
+    score = 50  # baseline
+
+    for kw in CV_SKILLS["high"]:
+        if kw in text:
+            score += 8
+
+    for kw in CV_SKILLS["medium"]:
+        if kw in text:
+            score += 4
+
+    for kw in CV_SKILLS["weak"]:
+        if kw in text:
+            score -= 5
+
+    for kw in CV_SKILLS["bonus"]:
+        if kw in text:
+            score += 5
+
+    return min(max(score, 0), 100)
+
+
+def determine_track(title: str, description: str) -> str:
+    """判斷 SWE / MLE / DSE"""
+    text = (title + " " + description).lower()
+    scores = {track: 0 for track in TRACK_KEYWORDS}
+
+    for track, keywords in TRACK_KEYWORDS.items():
+        for kw in keywords:
+            if kw in text:
+                scores[track] += 1
+
+    # 分數最高的 track 勝出，平手時優先順序 MLE > DSE > SWE
+    priority = ["MLE", "DSE", "SWE"]
+    best_score = max(scores.values())
+    if best_score == 0:
+        return "SWE"  # 預設
+
+    for track in priority:
+        if scores[track] == best_score:
+            return track
+
+    return "SWE"
+
+
+def should_include(title: str, description: str, location: str = "", url: str = "") -> tuple[bool, int, str, str, bool]:
+    """
+    綜合判斷是否收錄
+    回傳 (收錄?, 分數, 賽道, 排除原因, visa_uncertain)
+    排除原因（收錄時為 ""）：
+      "not_intern"   — 不是 intern 職缺（標題關鍵字不符 / 層級或領域排除）
+      "wrong_cycle"  — 週期不符（例如 Fall 2026）
+      "not_us"       — 判斷為非美國本土
+      "hard_exclude" — 命中 HARD_EXCLUDE 關鍵字（分數直接歸零）
+      "low_score"    — 綜合分數低於 MIN_SCORE
+    visa_uncertain — "sponsor" 附近出現否定詞，可能拒絕贊助但不確定，
+                     不拿來排除，只給呼叫端標記提醒（收錄的職缺才有意義）
+    """
+    if not is_intern(title, description):
+        return False, 0, "", "not_intern", False
+
+    if not is_allowed_cycle(title, description):
+        return False, 0, "", "wrong_cycle", False
+
+    if not is_us_based(title, description, location, url):
+        return False, 0, "", "not_us", False
+
+    keyword_score = score_jd(title, description)
+    if keyword_score == 0:
+        # 硬性排除（HARD_EXCLUDE 命中），語意分數不應該把它救回來
+        return False, 0, "", "hard_exclude", False
+
+    sem_score = semantic_score(title, description)
+    if sem_score is None:
+        # Gemini API 用不了（沒 key / 呼叫失敗 / 額度用完），退回純關鍵字分數
+        score = keyword_score
+    else:
+        score = round(keyword_score * (1 - SEMANTIC_WEIGHT) + sem_score * SEMANTIC_WEIGHT)
+
+    # <= 不是 <：score_jd() 的 baseline 剛好也是 50（等於 MIN_SCORE 預設值），
+    # 「完全沒有命中任何 CV_SKILLS 關鍵字」跟「達到門檻」數字上長得一樣。
+    # 原本用 < 的話，這種零訊號的職缺會被誤判成「過門檻」而收錄——語意比對
+    # 正常運作時通常會把它救回去（真的相關）或壓下去（真的不相關），
+    # 但只要 Gemini 額度用完/呼叫失敗、退回純關鍵字分數，這個 bug 就會讓
+    # 大量跟履歷完全無關的職缺（護理、藥師、行政助理...）大量灌進 Notion——
+    # 2026-08 實測一次執行 917 筆裡有 350 筆（38%）就是卡在這個 off-by-one。
+    if score <= MIN_SCORE:
+        return False, score, "", "low_score", False
+
+    track = determine_track(title, description)
+    visa_uncertain = has_uncertain_visa_language(title, description)
+    return True, score, track, "", visa_uncertain
