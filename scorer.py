@@ -713,6 +713,23 @@ def score_jd(title: str, description: str) -> int:
     return min(max(score, 0), 100)
 
 
+def has_track_signal(title: str, description: str) -> bool:
+    """
+    title+description 裡有沒有出現「任何一個」SWE/MLE/DSE 的 track 關鍵字。
+
+    這是比 exclude_domains 更通用的一道防線：exclude_domains 是把想得到的
+    不相關領域一個一個列出來排除（護理、CAD、晶片驗證...），但列不完，
+    永遠會有沒想到的新領域漏網。這裡反過來要求「至少要有一個正面訊號」
+    才收錄，不是靠列舉負面清單——2026-08 實測發現 "Registered Mental
+    Health Counselor Intern" 這種完全不相關的 JD，靠 CV_SKILLS 湊巧命中
+    幾個泛用字（例如 "support"、"plan"）就能衝到 66 分過門檻，因為
+    determine_track() 在完全沒有 track 關鍵字命中時會預設回傳 "SWE"，
+    等於是把「查無此類別」誤判成「這是 SWE 職缺」。
+    """
+    text = (title + " " + description).lower()
+    return any(kw in text for keywords in TRACK_KEYWORDS.values() for kw in keywords)
+
+
 def determine_track(title: str, description: str) -> str:
     """判斷 SWE / MLE / DSE"""
     text = (title + " " + description).lower()
@@ -727,7 +744,8 @@ def determine_track(title: str, description: str) -> str:
     priority = ["MLE", "DSE", "SWE"]
     best_score = max(scores.values())
     if best_score == 0:
-        return "SWE"  # 預設
+        return "SWE"  # 預設（呼叫端應該先用 has_track_signal() 擋掉這種情況，
+                      # 不要真的把完全沒訊號的職缺當成 SWE 收錄）
 
     for track in priority:
         if scores[track] == best_score:
@@ -745,6 +763,8 @@ def should_include(title: str, description: str, location: str = "", url: str = 
       "wrong_cycle"  — 週期不符（例如 Fall 2026）
       "not_us"       — 判斷為非美國本土
       "bachelor_only" — JD 明確限定只收大學部學生，Dennis 是碩士生不適用
+      "no_track_signal" — 完全沒有任何 SWE/MLE/DSE track 關鍵字訊號，
+                          很可能是不相關領域（見 has_track_signal()）
       "hard_exclude" — 命中 HARD_EXCLUDE 關鍵字（分數直接歸零）
       "low_score"    — 綜合分數低於 MIN_SCORE
     visa_uncertain — "sponsor" 附近出現否定詞，可能拒絕贊助但不確定，
@@ -761,6 +781,9 @@ def should_include(title: str, description: str, location: str = "", url: str = 
 
     if is_bachelor_only(title, description):
         return False, 0, "", "bachelor_only", False
+
+    if not has_track_signal(title, description):
+        return False, 0, "", "no_track_signal", False
 
     keyword_score = score_jd(title, description)
     if keyword_score == 0:

@@ -91,6 +91,7 @@ def run():
         "skipped_wrong_cycle": 0,
         "skipped_not_us": 0,
         "skipped_bachelor_only": 0,
+        "skipped_no_track_signal": 0,
         "skipped_hard_exclude": 0,
         "failed": 0,
     }
@@ -122,6 +123,8 @@ def run():
                 stats["skipped_not_us"] += 1
             elif reason == "bachelor_only":
                 stats["skipped_bachelor_only"] += 1
+            elif reason == "no_track_signal":
+                stats["skipped_no_track_signal"] += 1
             elif reason == "hard_exclude":
                 stats["skipped_hard_exclude"] += 1
             elif reason == "low_score":
@@ -228,6 +231,7 @@ def run():
     print(f"  跳過 (週期不符): {stats['skipped_wrong_cycle']}")
     print(f"  跳過 (非美國地區): {stats['skipped_not_us']}")
     print(f"  跳過 (限大學部): {stats['skipped_bachelor_only']}")
+    print(f"  跳過 (無 SWE/MLE/DSE 訊號): {stats['skipped_no_track_signal']}")
     print(f"  跳過 (硬性排除關鍵字): {stats['skipped_hard_exclude']}")
     print(f"  跳過 (分數不足): {stats['skipped_low_score']}")
     print(f"  寫入失敗: {stats['failed']}")

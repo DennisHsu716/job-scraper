@@ -604,6 +604,12 @@ TRACK_KEYWORDS = {
     "SWE": [
         "software engineer", "software developer", "backend", "frontend",
         "full stack", "platform", "infrastructure", "systems",
+        # 補一些更泛用的字，降低 has_track_signal() 誤殺風險——標題簡短、
+        # 沒有詳細 JD 的正常 SWE 職缺（例如只寫 "Technology Intern" 但內文
+        # 提到 "software"）不該因為湊不滿上面那些具體片語就被當成無關職缺排除
+        "software", "developer", "programmer", "programming", "coding",
+        "computer science", "devops", "site reliability", "cloud engineer",
+        "cybersecurity", "security engineer",
     ],
 }
 
