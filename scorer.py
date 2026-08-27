@@ -476,7 +476,12 @@ def is_intern(title: str, description: str = "") -> bool:
         # （例如 "Software Engineer Intern - AI Hardware Infrastructure"
         # 不會命中 "hardware engineer" 這個完整片語）
         "mechanical engineer", "mechanical engineering",
-        "civil engineer", "civil engineering",
+        "civil engineer", "civil engineering", "civil engineering technician",
+        "civil drafting", "land surveyor", "surveying technician",
+        # CAD/製圖類——標題常常不會出現「civil engineer」這種完整片語，
+        # 而是直接寫 CAD/drafting，同一種非軟體工程領域，這裡直接補上
+        "cad", "computer-aided design", "computer aided design",
+        "drafting", "drafter", "draftsperson",
         "chemical engineer", "chemical engineering",
         "process engineer", "process engineering", "process innovation",
         "environmental engineer", "environmental engineering",
