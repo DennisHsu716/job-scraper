@@ -3,7 +3,7 @@ scraper.py — 主執行入口
 用法: python3 scraper.py
 """
 
-from config import MAX_JOBS_PER_RUN
+from config import MAX_JOBS_PER_RUN, GRADE_TO_POSSIBILITY
 from scrapers import (
     scrape_github_lists,
     scrape_greenhouse,
@@ -181,6 +181,12 @@ def run():
         company = job["company"]
         url = job["url"]
 
+        # Possibility 優先用 Fit Grade 換算（推理過，比純關鍵字準），只有沒
+        # 評到分（額度限制）才 fallback 回關鍵字+語意分數。「Why it fits」
+        # 裡描述的還是關鍵字分數本身，維持跟原本文字（"via keyword matching"）
+        # 一致，不要混在一起看不懂它在講哪個數字。
+        possibility = GRADE_TO_POSSIBILITY.get(fit_grade, score)
+
         why = build_why_it_fits(title, company, track, score)
         notes = build_posted_note(job)
         if visa_uncertain:
@@ -192,7 +198,7 @@ def run():
             company=company,
             job_url=url,
             track=track,
-            possibility=score,
+            possibility=possibility,
             why_it_fits=why,
             notes=notes,
             fit_grade=fit_grade,
@@ -203,7 +209,7 @@ def run():
             destination = "Big Tech Watchlist" if is_big_tech(company) else "Job Applications"
             tag = "🏢" if is_big_tech(company) else "✅"
             grade_tag = f" [{fit_grade}]" if fit_grade else ""
-            print(f"  {tag} [{track}] {score}分{grade_tag} | {company} — {title} → {destination}")
+            print(f"  {tag} [{track}] {possibility}分{grade_tag} | {company} — {title} → {destination}")
             if is_big_tech(company):
                 stats["written_bigtech"] += 1
             else:
