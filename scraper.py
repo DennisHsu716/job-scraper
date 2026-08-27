@@ -142,12 +142,19 @@ def run():
         else:
             normal_jobs.append((score, job, track, visa_uncertain))
 
-    # career-ops 風格的推理式評分（A-E）。先在排序之前打完，讓寫入順序可以
-    # 照 Fit Grade 排（A 最先），不是只看關鍵字分數——分數高不代表 Gemini
-    # 推理過後真的適合（例如晶片驗證職缺關鍵字分數可能不低，但 Fit Grade
-    # 會給 E）。MAX_JOBS_PER_RUN 目前設很高（999）幾乎用不到，就算之後調低，
-    # 這樣排也能確保被砍掉的是 Fit Grade 較差的，不是隨機卡在分數排序後段的。
-    print("\n🎯 Fit Grade 評分中...")
+    # 評分前先照關鍵字分數由高到低排，這樣如果 Gemini 當天額度有限、評到
+    # 一半打不動了，被跳過沒評到分的會是分數較低、本來就比較不看好的職缺，
+    # 不是隨機卡在抓取順序裡的普通職缺。免費版每日額度大概只有幾十筆
+    # （2026-08 實測約 20~40），這個順序能讓有限的名額優先花在最有機會的
+    # 候選人身上。
+    bigtech_jobs.sort(key=lambda x: x[0], reverse=True)
+    normal_jobs.sort(key=lambda x: x[0], reverse=True)
+
+    # career-ops 風格的推理式評分（A-E）。先在最終排序之前打完，讓寫入順序
+    # 可以照 Fit Grade 排（A 最先），不是只看關鍵字分數——分數高不代表
+    # Gemini 推理過後真的適合（例如晶片驗證職缺關鍵字分數可能不低，但
+    # Fit Grade 會給 E）。
+    print("\n🎯 Fit Grade 評分中（按分數高到低排序，額度有限時優先評分數最高的）...")
 
     def _with_grade(item):
         score, job, track, visa_uncertain = item
