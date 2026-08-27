@@ -16,6 +16,8 @@ from config import (
     GEMINI_GENERATIVE_URL,
     SEMANTIC_WEIGHT, DENNIS_PROFILE_TEXT, DENNIS_RESUME_TEXT,
     VISA_NEGATION_WORDS, VISA_PROXIMITY_WINDOW,
+    DEGREE_UNDERGRAD_ONLY_PHRASES, DEGREE_REQUIREMENT_WORDS,
+    DEGREE_PROXIMITY_WINDOW, DEGREE_GRAD_LEVEL_SIGNALS,
 )
 
 # ─── Semantic scoring（Gemini embedding）──────────────────────────────────────
@@ -632,6 +634,46 @@ def has_uncertain_visa_language(title: str, description: str) -> bool:
     return False
 
 
+def is_bachelor_only(title: str, description: str) -> bool:
+    """
+    偵測 JD 是不是明確限定只收大學部學生（Dennis 是碩士生，這種職缺完全
+    不適用）。跟 has_uncertain_visa_language() 不一樣，這個「會」拿來排除
+    職缺——因為訊號夠明確、誤殺風險低（跟 sponsor 附近隨便一個否定詞不同，
+    這裡要嘛是完全不含糊的用詞如 "rising senior"，要嘛是「必須是學士」+
+    整篇都沒提到碩士/博士，兩種都很難是誤判）。
+
+    判斷順序：
+    1. 出現 DEGREE_UNDERGRAD_ONLY_PHRASES 這種本身就講死是大學部的片語 → 排除
+    2. 出現 "bachelor" 且附近有「必須/在讀/求才」這類詞，且整篇 JD 完全沒有
+       提到碩士/博士等級的字眼（"master"/"phd"/"bs/ms"...）→ 排除
+       （如果同時提到碩士，代表也收碩士生，不排除；只是隨口提一句 bachelor
+       但沒有「必須」語氣的，也不排除，避免誤殺）
+    """
+    text_lower = f"{title} {description}".lower()
+
+    if any(phrase in text_lower for phrase in DEGREE_UNDERGRAD_ONLY_PHRASES):
+        return True
+
+    if not re.search(r"\bbachelor", text_lower):
+        return False
+
+    if any(signal in text_lower for signal in DEGREE_GRAD_LEVEL_SIGNALS):
+        return False  # 整篇有提到碩士/博士等級，代表也收，不排除
+
+    words = re.findall(r"[a-z']+", text_lower)
+    bachelor_idxs = [i for i, w in enumerate(words) if w.startswith("bachelor")]
+    requirement_set = set(DEGREE_REQUIREMENT_WORDS)
+    requirement_idxs = [i for i, w in enumerate(words) if w in requirement_set]
+    if not requirement_idxs:
+        return False
+
+    for bi in bachelor_idxs:
+        for ri in requirement_idxs:
+            if abs(bi - ri) <= DEGREE_PROXIMITY_WINDOW:
+                return True
+    return False
+
+
 def score_jd(title: str, description: str) -> int:
     """
     關鍵字評分，回傳 0-100 分
@@ -697,6 +739,7 @@ def should_include(title: str, description: str, location: str = "", url: str = 
       "not_intern"   — 不是 intern 職缺（標題關鍵字不符 / 層級或領域排除）
       "wrong_cycle"  — 週期不符（例如 Fall 2026）
       "not_us"       — 判斷為非美國本土
+      "bachelor_only" — JD 明確限定只收大學部學生，Dennis 是碩士生不適用
       "hard_exclude" — 命中 HARD_EXCLUDE 關鍵字（分數直接歸零）
       "low_score"    — 綜合分數低於 MIN_SCORE
     visa_uncertain — "sponsor" 附近出現否定詞，可能拒絕贊助但不確定，
@@ -710,6 +753,9 @@ def should_include(title: str, description: str, location: str = "", url: str = 
 
     if not is_us_based(title, description, location, url):
         return False, 0, "", "not_us", False
+
+    if is_bachelor_only(title, description):
+        return False, 0, "", "bachelor_only", False
 
     keyword_score = score_jd(title, description)
     if keyword_score == 0:
