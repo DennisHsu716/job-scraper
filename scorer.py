@@ -532,6 +532,24 @@ def is_allowed_cycle(title: str, description: str = "") -> bool:
     return any(cycle in text for cycle in ALLOWED_CYCLES)
 
 
+def cycle_rank(title: str, description: str = "") -> int:
+    """
+    回傳這個職缺對應到 ALLOWED_CYCLES 裡第幾個位置（數字越小越優先），
+    ALLOWED_CYCLES 的順序（目前是 summer 2027 > spring 2027 > fall 2027）
+    本來就寫在註解裡說是優先度，但 is_allowed_cycle() 只拿它當允許清單用、
+    完全沒用到順序，等於白寫。這裡補上真正拿順序去排序用的地方。
+
+    完全沒提到任何週期的職缺（rolling，is_allowed_cycle() 會放行）排在
+    ALLOWED_CYCLES 列出的所有週期之後——使用者要找的是特定週期，比較沒把握
+    的 rolling 職缺不該排到指定週期前面。
+    """
+    text = (title + " " + description).lower()
+    for i, cycle in enumerate(ALLOWED_CYCLES):
+        if cycle in text:
+            return i
+    return len(ALLOWED_CYCLES)
+
+
 US_STATE_CODES = {
     "AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "FL", "GA", "HI", "ID",
     "IL", "IN", "IA", "KS", "KY", "LA", "ME", "MD", "MA", "MI", "MN", "MS",
