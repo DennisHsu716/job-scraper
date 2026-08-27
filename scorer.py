@@ -29,30 +29,47 @@ _profile_embedding_vec = None  # 這次執行內的記憶體快取，避免重�
 
 _RETRY_DELAY_RE = re.compile(r"retry in ([\d.]+)s", re.IGNORECASE)
 _MAX_BACKOFF_ROUNDS = 2  # 第一輪失敗後，最多再重試這麼多輪（都是每把 key 都試過一遍才算一輪）
-_MAX_BACKOFF_SECONDS = 20  # 單次等待上限，避免免費版建議的秒數異常長時整個卡住
+_MAX_BACKOFF_SECONDS = 15  # 單次等待上限，避免免費版建議的秒數異常長時整個卡住
+
+# 這次執行「總共」願意為了重試燒多少秒在 sleep 上——這是真正的安全閥。
+# 2026-08 第一次加重試時只設了單次上限，沒設總量上限，結果用真實 JD 全文
+# 打分（prompt 很大，容易撞到免費版的 tokens-per-minute 上限，不是單純的
+# request 數上限）時，幾百筆職缺每一筆都要付出重試等待的代價，疊加起來
+# 讓評分階段直接快逼近 GitHub Actions 120 分鐘的 timeout。有這個總量上限，
+# 一旦燒完額度，後面的呼叫會直接跳過等待、快速判定失敗，不會再拖時間，
+# 犧牲的是「這次執行剩下的職缺沒有語意分數/Fit Grade」，不是整個 run 卡死。
+_SEMANTIC_BACKOFF_BUDGET_SECONDS = 60.0
+_GRADING_BACKOFF_BUDGET_SECONDS = 60.0
+_semantic_backoff_remaining = [_SEMANTIC_BACKOFF_BUDGET_SECONDS]
+_grading_backoff_remaining = [_GRADING_BACKOFF_BUDGET_SECONDS]
 
 
-def _post_gemini_with_fallback(url: str, payload: dict, timeout: float):
+def _post_gemini_with_fallback(url: str, payload: dict, timeout: float, backoff_budget: list = None):
     """
     依序嘗試 GEMINI_API_KEYS 裡的每一把 key（config.py 裡設定，目前是
     GEMINI_API_KEY + GEMINI_API_KEY_2，兩個不同 Google 帳號申請的，額度
     互相獨立）。400 是請求本身有問題，換哪把 key 都一樣會壞，直接回傳、
     不用浪費其他 key 的額度重試。
 
-    429/5xx 這兩種其實常常只是「免費版每分鐘 20 次請求」這種短暫流量限制
-    （Gemini 錯誤訊息會附上 "Please retry in 31s" 這種秒數），不是額度真的
-    整天用完了——如果兩把 key 剛好同時撞到這種暫時性限制，等個幾秒重試就會
-    好，不該直接判定「整個服務掛了」。2026-08 實測過，一次執行大量寫入時
-    因為誤判把 fit grading 整次直接停用，導致 553 筆裡只有 23 筆真的評到分。
+    429/5xx 這兩種其實常常只是「免費版每分鐘請求數/token 數」這種短暫流量
+    限制（Gemini 錯誤訊息會附上 "Please retry in 31s" 這種秒數），不是額度
+    真的整天用完了——如果兩把 key 剛好同時撞到這種暫時性限制，等個幾秒重試
+    就會好，不該直接判定「整個服務掛了」。2026-08 實測過，一次執行大量寫入
+    時因為誤判把 fit grading 整次直接停用，導致 553 筆裡只有 23 筆真的評到
+    分；後來加了重試又因為沒設總量上限，反而讓整個評分階段拖了快 1 小時。
 
     401/403 才是真正「這把 key 本身失效」的持續性錯誤，退避重試沒有意義。
+
+    backoff_budget：呼叫端傳進來的「這次執行還剩多少秒可以花在重試等待上」
+    （一個長度 1 的 list，當可變的計數器用）。額度歸零之後就不再 sleep，
+    直接當這一輪失敗處理，避免無限期拖時間。
 
     回傳 (resp, None)：拿到一個值得往下解析的回應（200 或 400）
     回傳 (None, "AUTH:...")：至少一把 key 是 401/403，呼叫端可以判斷為
                              持續性失敗，考慮整次執行都停用這個功能
     回傳 (None, "TRANSIENT:...")：全部都是暫時性錯誤（429/5xx/連線問題），
-                             重試過還是失敗，呼叫端應該只跳過這一筆，
-                             不要整次執行都停用——下一筆流量限制可能就解除了
+                             重試過還是失敗（或額度已經花完不再等），呼叫端
+                             應該只跳過這一筆，不要整次執行都停用
     """
     last_errors = []
     for attempt in range(_MAX_BACKOFF_ROUNDS + 1):
@@ -81,9 +98,15 @@ def _post_gemini_with_fallback(url: str, payload: dict, timeout: float):
         if saw_auth_failure:
             # key 本身失效，不是流量限制，重試沒有意義，直接回報持續性失敗
             return None, "AUTH:" + "; ".join(errors)
-        if attempt < _MAX_BACKOFF_ROUNDS:
+        has_budget = backoff_budget is None or backoff_budget[0] > 0
+        if attempt < _MAX_BACKOFF_ROUNDS and has_budget:
             wait = min(retry_after, _MAX_BACKOFF_SECONDS) if retry_after else 5.0
+            if backoff_budget is not None:
+                wait = min(wait, backoff_budget[0])
+                backoff_budget[0] -= wait
             time.sleep(wait)
+        elif not has_budget:
+            break  # 這次執行的重試等待額度已經燒完，不要再拖時間，直接判定失敗
     return None, "TRANSIENT:" + ("; ".join(last_errors) if last_errors else "沒有設定任何 GEMINI_API_KEY")
 
 
@@ -97,6 +120,7 @@ def _embed_text(text: str, timeout: float = 10):
             GEMINI_EMBEDDING_URL,
             {"model": GEMINI_EMBEDDING_MODEL, "content": {"parts": [{"text": text[:8000]}]}},
             timeout,
+            backoff_budget=_semantic_backoff_remaining,
         )
         if resp is None:
             if error.startswith("AUTH:"):
@@ -322,6 +346,7 @@ E = 明顯不合適（等級不符、領域差太多），建議跳過
                 "generationConfig": {"responseMimeType": "application/json"},
             },
             timeout=45,
+            backoff_budget=_grading_backoff_remaining,
         )
         # 全部 key 都失敗（額度都用完/都設定錯）就整次執行停用，不用每一筆都
         # 重新把所有 key 試一遍浪費時間；單一 key 額度用完但還有備援可用的
