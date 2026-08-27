@@ -1443,6 +1443,7 @@ def scrape_simplify() -> list[dict]:
         if resp.status_code != 200:
             return jobs
         data = resp.json()
+        seen_company_title_location = set()
 
         for group in data.get("grouped_hits", []):
             for hit in group.get("hits", []):
@@ -1479,6 +1480,15 @@ def scrape_simplify() -> list[dict]:
                 functions = doc.get("functions") or []
                 majors = doc.get("majors") or []
                 description = ", ".join(functions + majors)
+
+                # 2026-08 實測發現 Simplify 自己的索引偶爾會把同一個職缺存成
+                # 好幾筆不同 id（例如 Jones Lang LaSalle 的 Capital Markets
+                # Intern 重複了 4 次），用「公司+標題+地點」擋掉——同公司同
+                # 標題但地點不同（很多城市都開的實習）還是視為不同職缺保留。
+                dedup_key = (company.lower().strip(), title.lower().strip(), location.lower().strip())
+                if dedup_key in seen_company_title_location:
+                    continue
+                seen_company_title_location.add(dedup_key)
 
                 jobs.append({
                     "title": title,
