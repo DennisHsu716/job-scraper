@@ -44,6 +44,11 @@ _semantic_backoff_remaining = [_SEMANTIC_BACKOFF_BUDGET_SECONDS]
 _grading_backoff_remaining = [_GRADING_BACKOFF_BUDGET_SECONDS]
 
 
+_last_call_at: dict = {}
+_key_rotation: dict = {}
+_MIN_CALL_INTERVAL_SECONDS = 1.5  # 主動節流：兩把 key 輪流用，抓合計約 40 次/分鐘的保守節奏
+
+
 def _post_gemini_with_fallback(url: str, payload: dict, timeout: float, backoff_budget: list = None):
     """
     依序嘗試 GEMINI_API_KEYS 裡的每一把 key（config.py 裡設定，目前是
@@ -56,13 +61,23 @@ def _post_gemini_with_fallback(url: str, payload: dict, timeout: float, backoff_
     真的整天用完了——如果兩把 key 剛好同時撞到這種暫時性限制，等個幾秒重試
     就會好，不該直接判定「整個服務掛了」。2026-08 實測過，一次執行大量寫入
     時因為誤判把 fit grading 整次直接停用，導致 553 筆裡只有 23 筆真的評到
-    分；後來加了重試又因為沒設總量上限，反而讓整個評分階段拖了快 1 小時。
+    分；後來加了重試又因為沒設總量上限，反而讓整個評分階段拖了快 1 小時；
+    再加了總量上限之後時間有控制住，但變成大部分職缺一撞到限制就直接放棄，
+    624 筆裡只有 8 筆評到分——事後重試治標不治本，免費版的量真的撐不住
+    一次燒 600 多筆。
+
+    改成兩件事主動出手，而不是等失敗了才補救：
+    1. 每次呼叫前主動間隔 _MIN_CALL_INTERVAL_SECONDS 秒，貼著免費版的安全
+       速度走，盡量不要觸發 429，而不是觸發了才重試。
+    2. 每個 url（embedding / 生成模型，各自獨立的額度）輪流從不同的 key
+       開始試，讓兩把 key 平均分攤流量，不要每次都先炸 key1 再退到 key2。
 
     401/403 才是真正「這把 key 本身失效」的持續性錯誤，退避重試沒有意義。
 
     backoff_budget：呼叫端傳進來的「這次執行還剩多少秒可以花在重試等待上」
     （一個長度 1 的 list，當可變的計數器用）。額度歸零之後就不再 sleep，
-    直接當這一輪失敗處理，避免無限期拖時間。
+    直接當這一輪失敗處理，避免無限期拖時間——節流之後應該很少會用到，
+    留著當保險。
 
     回傳 (resp, None)：拿到一個值得往下解析的回應（200 或 400）
     回傳 (None, "AUTH:...")：至少一把 key 是 401/403，呼叫端可以判斷為
@@ -71,12 +86,23 @@ def _post_gemini_with_fallback(url: str, payload: dict, timeout: float, backoff_
                              重試過還是失敗（或額度已經花完不再等），呼叫端
                              應該只跳過這一筆，不要整次執行都停用
     """
+    last = _last_call_at.get(url, 0.0)
+    wait = _MIN_CALL_INTERVAL_SECONDS - (time.time() - last)
+    if wait > 0:
+        time.sleep(wait)
+    _last_call_at[url] = time.time()
+
+    n = len(GEMINI_API_KEYS)
+    offset = _key_rotation.get(url, 0) % n if n else 0
+    _key_rotation[url] = offset + 1
+    ordered_keys = GEMINI_API_KEYS[offset:] + GEMINI_API_KEYS[:offset]
+
     last_errors = []
     for attempt in range(_MAX_BACKOFF_ROUNDS + 1):
         errors = []
         saw_auth_failure = False
         retry_after = 0.0
-        for i, key in enumerate(GEMINI_API_KEYS):
+        for i, key in enumerate(ordered_keys):
             try:
                 resp = requests.post(
                     url,
