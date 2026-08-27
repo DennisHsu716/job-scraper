@@ -1517,6 +1517,7 @@ def scrape_jobspy() -> list[dict]:
     只用這兩個低風險來源，不用 LinkedIn/Glassdoor
     """
     jobs = []
+    seen_company_title_location = set()
     try:
         from jobspy import scrape_jobs
         import pandas as pd
@@ -1548,6 +1549,7 @@ def scrape_jobspy() -> list[dict]:
                     company = str(row.get("company", "") or "")
                     job_url = str(row.get("job_url", "") or "")
                     description = str(row.get("description", "") or "")
+                    location = str(row.get("location", "") or "")
 
                     if not _is_intern_title(title):
                         continue
@@ -1562,11 +1564,27 @@ def scrape_jobspy() -> list[dict]:
                     if any(bt in company.lower() for bt in BIG_TECH_COMPANIES):
                         continue
 
+                    # 上面那個「同一職缺、不同 jk= ID」的問題其實不只發生在 Big
+                    # Tech：search_terms 裡 5 個關鍵字互有重疊（"software
+                    # engineer intern" 跟 "software developer intern" 常常
+                    # 搜到同一批職缺），同一個真實職缺被不同關鍵字搜到時，
+                    # Indeed 常給不同的 job_url，光靠外層 deduplicate() 的
+                    # 網址比對抓不出來。2026-08 實測 L3Harris 一個職缺重複到
+                    # 7 筆。這裡用「公司+標題+地點」在這次執行內先做一輪去重
+                    # （不用網址，因為網址本來就是問題所在）——同公司同標題但
+                    # 地點不同的職缺（例如很多城市都開的實習）還是視為不同職缺，
+                    # 不會被誤刪。
+                    dedup_key = (company.lower().strip(), title.lower().strip(), location.lower().strip())
+                    if dedup_key in seen_company_title_location:
+                        continue
+                    seen_company_title_location.add(dedup_key)
+
                     jobs.append({
                         "title": title,
                         "company": company,
                         "url": job_url,
                         "description": description[:3000],
+                        "location": location,
                     })
 
                 time.sleep(3)  # 避免觸發 rate limit
