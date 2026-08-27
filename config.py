@@ -592,6 +592,14 @@ EXPLICIT_NO_SPONSOR_PHRASES = [
     "us person required", "u.s. person required",
     "must be a us person", "must be a u.s. person",
     "us persons only", "u.s. persons only",
+    # 聲明句型「Candidates MUST BE authorized to work ... without
+    # sponsorship」——用「must be」講死是必要條件，跟 EEO 問卷句用「Are
+    # you...?」「Will you...?」問應徵者狀態完全不同語氣，不會誤傷那種
+    # 問卷句（問卷句不會用 "must be authorized" 這種片語開頭）。
+    "must be authorized to work in the us without company sponsorship",
+    "must be authorized to work in the us without sponsorship",
+    "must be authorized to work in the united states without company sponsorship",
+    "must be authorized to work in the united states without sponsorship",
 ]
 
 # ─── 只收大學部（排除，不是碩士生的職缺）────────────────────────────────────────
