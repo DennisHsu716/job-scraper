@@ -577,6 +577,15 @@ EXPLICIT_NO_SPONSOR_PHRASES = [
     "must be a united states citizen",
     "u.s. citizenship is required", "us citizenship is required",
     "united states citizenship is required", "u.s. citizenship required",
+    # 聲明句型「...without sponsorship IS A REQUIREMENT」——這是公司把
+    # 「不需要贊助的工作許可」直接列成職缺必要條件，跟 EEO 問卷句（"Are you
+    # authorized to work without sponsorship now or in the future?"，
+    # 問應徵者狀態，不是硬性條件）不一樣，這種聲明句本身就是明講不贊助。
+    "without current or future sponsorship is a requirement",
+    "without sponsorship is a requirement",
+    "without current or future sponsorship is required",
+    "without sponsorship is required",
+    "sponsorship is a requirement",
 ]
 
 # ─── 只收大學部（排除，不是碩士生的職缺）────────────────────────────────────────
