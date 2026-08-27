@@ -579,6 +579,16 @@ DEGREE_GRAD_LEVEL_SIGNALS = [
 # ─── 分數門檻 ──────────────────────────────────────────────────────────────────
 MIN_SCORE = 50  # 低於這個分數不寫進 Notion
 
+# ─── Possibility 顯示分數：有 Fit Grade 就換算成分數，取代純關鍵字分數 ──────────────
+# score_jd() 是逐字關鍵字比對，JD 寫得簡短（NVIDIA/Palantir 這種大公司常見）就會
+# 卡在 baseline 附近，就算職缺本身完全對口也一樣；反過來冗長但不相關的 JD 靠字數
+# 優勢可以衝到 90 幾分。2026-08 實測過這個落差（NVIDIA SWE Intern 只有 54 分
+# 但 Fit Grade 是 A；Bravehealth 心理諮商實習卻有 88 分但 Fit Grade 是 E）。
+# Fit Grade 是把履歷全文 + JD 一起丟給 Gemini 推理出來的，比關鍵字比對準確
+# 很多，所以只要有評到 Fit Grade，寫進 Notion 的 Possibility 就改用這個對照表
+# 換算，不再顯示原本的關鍵字分數；沒評到分（額度限制）才 fallback 回關鍵字分數。
+GRADE_TO_POSSIBILITY = {"A": 95, "B": 80, "C": 60, "D": 35, "E": 10}
+
 # ─── Track 判斷關鍵字 ──────────────────────────────────────────────────────────
 TRACK_KEYWORDS = {
     "MLE": [
