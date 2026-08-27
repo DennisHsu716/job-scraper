@@ -586,6 +586,12 @@ EXPLICIT_NO_SPONSOR_PHRASES = [
     "without current or future sponsorship is required",
     "without sponsorship is required",
     "sponsorship is a requirement",
+    # "US Person"（ITAR/國防合約常見用語）是美國公民或綠卡持有人等特定身分
+    # 的法律定義，不是「美國本土工作」的意思——F-1/OPT 簽證持有人不算 US
+    # Person，效果跟要求美國公民一樣會排除掉需要贊助的人。
+    "us person required", "u.s. person required",
+    "must be a us person", "must be a u.s. person",
+    "us persons only", "u.s. persons only",
 ]
 
 # ─── 只收大學部（排除，不是碩士生的職缺）────────────────────────────────────────
