@@ -552,6 +552,27 @@ VISA_NEGATION_WORDS = [
 ]
 VISA_PROXIMITY_WINDOW = 6  # 前後幾個字以內算「附近」
 
+# ─── Sponsorship 明確拒絕（直接排除，不寫進 Notion）────────────────────────────
+# 跟上面那組不一樣：這裡是完整、無歧義的「公司明講不贊助簽證/只收美國公民」
+# 片語，不是靠字詞距離猜測，誤判風險很低，直接排除。特別注意跟 EEO 標準問卷句
+# 的差異——"Are you authorized to work without sponsorship now or in the
+# future?" 是在問應徵者的狀態，不是公司拒絕贊助，這裡的片語都是公司用第一人稱
+# 或絕對語氣明講「我們不贊助/必須是美國公民」，不會誤傷那種問卷句。
+EXPLICIT_NO_SPONSOR_PHRASES = [
+    "we do not sponsor", "we are unable to sponsor", "we cannot sponsor",
+    "we will not sponsor", "does not sponsor visas", "not sponsor visas",
+    "unable to sponsor visas", "unable to provide visa sponsorship",
+    "does not provide visa sponsorship", "no visa sponsorship is available",
+    "no sponsorship is available", "visa sponsorship is not available",
+    "sponsorship is not available", "not eligible for visa sponsorship",
+    "not eligible for sponsorship", "this position is not eligible for sponsorship",
+    "sponsorship will not be provided", "does not offer visa sponsorship",
+    "must be a u.s. citizen", "must be a us citizen",
+    "must be a united states citizen",
+    "u.s. citizenship is required", "us citizenship is required",
+    "united states citizenship is required", "u.s. citizenship required",
+]
+
 # ─── 只收大學部（排除，不是碩士生的職缺）────────────────────────────────────────
 # Dennis 是碩士生（grade_fit 的 prompt 也是這樣寫的），JD 明確限定只收大學部
 # 學生的職缺對他來說完全不適用，直接排除、不寫進 Notion。

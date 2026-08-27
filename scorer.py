@@ -15,7 +15,7 @@ from config import (
     GEMINI_API_KEYS, GEMINI_EMBEDDING_URL, GEMINI_EMBEDDING_MODEL,
     GEMINI_GENERATIVE_URL,
     SEMANTIC_WEIGHT, DENNIS_PROFILE_TEXT, DENNIS_RESUME_TEXT,
-    VISA_NEGATION_WORDS, VISA_PROXIMITY_WINDOW,
+    VISA_NEGATION_WORDS, VISA_PROXIMITY_WINDOW, EXPLICIT_NO_SPONSOR_PHRASES,
     DEGREE_UNDERGRAD_ONLY_PHRASES, DEGREE_REQUIREMENT_WORDS,
     DEGREE_PROXIMITY_WINDOW, DEGREE_GRAD_LEVEL_SIGNALS,
 )
@@ -639,6 +639,17 @@ def has_uncertain_visa_language(title: str, description: str) -> bool:
     return False
 
 
+def has_explicit_no_sponsor(description: str) -> bool:
+    """
+    偵測 JD 有沒有清楚、無歧義地講明「公司不贊助簽證」或「只收美國公民」。
+    跟 has_uncertain_visa_language() 不一樣：那個是靠字詞距離猜測、故意
+    保守（不拿來排除，怕誤殺 EEO 標準問卷句）；這裡是完整片語比對，訊號
+    清楚到可以直接排除，不需要人工確認。
+    """
+    text_lower = description.lower()
+    return any(phrase in text_lower for phrase in EXPLICIT_NO_SPONSOR_PHRASES)
+
+
 def is_bachelor_only(title: str, description: str) -> bool:
     """
     偵測 JD 是不是明確限定只收大學部學生（Dennis 是碩士生，這種職缺完全
@@ -765,6 +776,8 @@ def should_include(title: str, description: str, location: str = "", url: str = 
       "bachelor_only" — JD 明確限定只收大學部學生，Dennis 是碩士生不適用
       "no_track_signal" — 完全沒有任何 SWE/MLE/DSE track 關鍵字訊號，
                           很可能是不相關領域（見 has_track_signal()）
+      "no_sponsor"   — JD 清楚講明不贊助簽證/只收美國公民（見
+                       has_explicit_no_sponsor()，不是靠猜的）
       "hard_exclude" — 命中 HARD_EXCLUDE 關鍵字（分數直接歸零）
       "low_score"    — 綜合分數低於 MIN_SCORE
     visa_uncertain — "sponsor" 附近出現否定詞，可能拒絕贊助但不確定，
@@ -784,6 +797,9 @@ def should_include(title: str, description: str, location: str = "", url: str = 
 
     if not has_track_signal(title, description):
         return False, 0, "", "no_track_signal", False
+
+    if has_explicit_no_sponsor(description):
+        return False, 0, "", "no_sponsor", False
 
     keyword_score = score_jd(title, description)
     if keyword_score == 0:
