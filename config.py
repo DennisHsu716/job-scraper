@@ -552,6 +552,30 @@ VISA_NEGATION_WORDS = [
 ]
 VISA_PROXIMITY_WINDOW = 6  # 前後幾個字以內算「附近」
 
+# ─── 只收大學部（排除，不是碩士生的職缺）────────────────────────────────────────
+# Dennis 是碩士生（grade_fit 的 prompt 也是這樣寫的），JD 明確限定只收大學部
+# 學生的職缺對他來說完全不適用，直接排除、不寫進 Notion。
+# 這幾個片語本身就很明確是「只收大學部」，不需要再判斷上下文
+DEGREE_UNDERGRAD_ONLY_PHRASES = [
+    "rising sophomore", "rising junior", "rising senior", "rising freshman",
+    "college sophomore", "college junior", "college senior", "college freshman",
+    "undergraduate students only", "undergraduates only",
+    "undergraduate degree required", "must be an undergraduate",
+]
+# "bachelor" 附近出現這些字，代表是「必須」在讀/取得學士學位（不是隨口提到），
+# 才需要再往下判斷是不是也接受碩士生
+DEGREE_REQUIREMENT_WORDS = [
+    "required", "require", "requires", "must", "pursuing", "enrolled", "seeking", "currently",
+]
+DEGREE_PROXIMITY_WINDOW = 6
+# 只要整篇 JD 任何地方出現這些字，就代表也收碩士生（或更高），不能排除，
+# 就算前面判斷「必須是學士」也一樣要留著（多學歷並列常見寫法：
+# "Bachelor's, Master's, or PhD" / "BS/MS" / "graduate student"）
+DEGREE_GRAD_LEVEL_SIGNALS = [
+    "master", "masters", "master's", "graduate student", "grad student",
+    "phd", "ph.d", "doctoral", "bs/ms", "b.s./m.s.", "bs or ms",
+]
+
 # ─── 分數門檻 ──────────────────────────────────────────────────────────────────
 MIN_SCORE = 50  # 低於這個分數不寫進 Notion
 
