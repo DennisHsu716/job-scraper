@@ -46,7 +46,13 @@ SEMANTIC_WEIGHT = 0.3
 # 不是拿來取代 should_include() 的篩選（cycle/US/簽證/關鍵字分數還是照舊）。
 # 只對已經通過篩選、準備寫進 Notion 的職缺才打這支 API，避免每次執行對成千上
 # 百筆候選職缺都打一次 LLM，額度/時間都撐不住。
-GEMINI_GENERATIVE_MODEL = "models/gemini-3.6-flash"
+#
+# 2026-08 用 gemini-3.6-flash 實測，免費版每日額度大概只有 20~40 次左右
+# （433 筆候選裡只有 30 筆評到分）。換成 gemini-flash-lite-latest 這種
+# 輕量模型——Google 沒有公開免費版每個模型的每日上限，不確定會不會比較高，
+# 但反正也是免費的，值得直接試試看，壞處最多是推理品質略降（A-E 這種粗略
+# 分類，輕量模型應該還撐得住）。如果實測沒有幫助，換回 gemini-3.6-flash。
+GEMINI_GENERATIVE_MODEL = "models/gemini-flash-lite-latest"
 GEMINI_GENERATIVE_URL = f"https://generativelanguage.googleapis.com/v1beta/{GEMINI_GENERATIVE_MODEL}:generateContent"
 
 # 用來跟每個職缺做語意比對的「你的技能/經歷摘要」
