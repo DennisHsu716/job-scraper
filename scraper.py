@@ -21,7 +21,7 @@ from scrapers import (
     scrape_jobspy,
     discover_slugs_from_workatastartup,
 )
-from scorer import should_include, grade_fit
+from scorer import should_include, grade_fit, cycle_rank
 from notion_writer import get_existing_urls, write_job, build_why_it_fits, build_posted_note, is_big_tech
 
 
@@ -142,13 +142,19 @@ def run():
         else:
             normal_jobs.append((score, job, track, visa_uncertain))
 
-    # 評分前先照關鍵字分數由高到低排，這樣如果 Gemini 當天額度有限、評到
-    # 一半打不動了，被跳過沒評到分的會是分數較低、本來就比較不看好的職缺，
-    # 不是隨機卡在抓取順序裡的普通職缺。免費版每日額度大概只有幾十筆
-    # （2026-08 實測約 20~40），這個順序能讓有限的名額優先花在最有機會的
-    # 候選人身上。
-    bigtech_jobs.sort(key=lambda x: x[0], reverse=True)
-    normal_jobs.sort(key=lambda x: x[0], reverse=True)
+    # 評分前先排序：優先週期（ALLOWED_CYCLES 順序，目前是 summer 2027 >
+    # spring 2027 > fall 2027，rolling/沒提到週期的排最後），同週期內再按
+    # 關鍵字分數高到低排。這樣如果 Gemini 當天額度有限、評到一半打不動了，
+    # 被跳過沒評到分的會是比較不優先的週期/分數較低的職缺，不是隨機卡在
+    # 抓取順序裡的普通職缺。免費版每日額度大概只有幾十筆
+    # （2026-08 實測約 20~40），這個順序能讓有限的名額優先花在使用者最在意
+    # 的週期跟最有機會的候選人身上。
+    def _pre_grade_sort_key(item):
+        score, job, _track, _visa = item
+        return (cycle_rank(job["title"], job["description"]), -score)
+
+    bigtech_jobs.sort(key=_pre_grade_sort_key)
+    normal_jobs.sort(key=_pre_grade_sort_key)
 
     # career-ops 風格的推理式評分（A-E）。先在最終排序之前打完，讓寫入順序
     # 可以照 Fit Grade 排（A 最先），不是只看關鍵字分數——分數高不代表
@@ -167,10 +173,12 @@ def run():
     _GRADE_RANK = {"A": 0, "B": 1, "C": 2, "D": 3, "E": 4}
 
     def _sort_key(item):
-        score, _job, _track, _visa, fit_grade, _reason = item
+        score, job, _track, _visa, fit_grade, _reason = item
         # 沒評到分（額度限制/呼叫失敗）排在所有有評分的後面，避免跟真正拿到
-        # E 的職缺混在一起、也避免因為排序不穩定而蓋掉本來該優先寫入的職缺
-        return (_GRADE_RANK.get(fit_grade, 5), -score)
+        # E 的職缺混在一起、也避免因為排序不穩定而蓋掉本來該優先寫入的職缺。
+        # Fit Grade 還是最優先（適不適合投比週期重要），同 Grade 內再看週期
+        # 優先度（summer 2027 優先），最後才是關鍵字分數。
+        return (_GRADE_RANK.get(fit_grade, 5), cycle_rank(job["title"], job["description"]), -score)
 
     bigtech_jobs.sort(key=_sort_key)
     normal_jobs.sort(key=_sort_key)
