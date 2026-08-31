@@ -388,11 +388,17 @@ E = 明顯不合適（等級不符、領域差太多），建議跳過
             return "", ""
         if resp.status_code != 200:
             return "", ""
-        candidates = resp.json().get("candidates", [])
+        body = resp.json()
+        candidates = body.get("candidates", []) if isinstance(body, dict) else []
         if not candidates:
             return "", ""
         raw = candidates[0]["content"]["parts"][0]["text"]
         parsed = json.loads(raw)
+        if not isinstance(parsed, dict):
+            # 模型偶爾（尤其輕量模型）不遵守 responseMimeType 的 schema，
+            # 回傳陣列或其他型別而不是 {"grade":..,"reason":..} 物件——
+            # 這是「這一筆回應格式不對」，不是 API 掛了，只跳過這一筆就好
+            return "", ""
         grade = str(parsed.get("grade", "")).strip().upper()
         reason = str(parsed.get("reason", "")).strip()
         if grade not in _VALID_GRADES:
@@ -403,6 +409,14 @@ E = 明顯不合適（等級不符、領域差太多），建議跳過
     except requests.exceptions.Timeout:
         # 單筆逾時是暫時性的（生成模型比 embedding 慢，偶爾會拖超過），
         # 只跳過這一筆，不要整次執行都停用
+        return "", ""
+    except (KeyError, IndexError, TypeError, ValueError, json.JSONDecodeError) as e:
+        # 這些都是「這一筆回應內容解析失敗」（缺欄位、型別不對、JSON 壞掉），
+        # 是單筆回應的問題，不代表整個 API 掛了——2026-08 實測換成輕量模型
+        # 之後，某一筆回傳格式不對就被舊邏輯誤判成「API 全壞」，導致 93 筆
+        # 候選裡只有 10 筆評到分（前一天用同一套邏輯是 43/43 全部評到分）。
+        # 只跳過這一筆，讓後面的職缺繼續正常評分。
+        print(f"  ⚠️  Gemini 評分 API 回應格式不對，跳過這一筆（{type(e).__name__}: {e}）")
         return "", ""
     except Exception as e:
         print(f"  ⚠️  Gemini 評分 API 呼叫失敗（{type(e).__name__}: {e}），這次執行停用 fit grading")
