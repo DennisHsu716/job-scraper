@@ -1,9 +1,8 @@
 """
 backfill_fit_grade.py — 一次性維護腳本
 
-補救 2026-08-26 那次因為 Gemini 兩把 key 都撞到「每分鐘流量限制」被誤判成
-「整次都停用 fit grading」，導致大部分職缺沒有 Fit Grade 的問題（scorer.py
-的 retry/backoff 邏輯已經修好，這支是回頭幫「已經寫進 Notion 的舊資料」補分）。
+補救 Gemini 額度用完 / 中途壞掉時漏掉的 Fit Grade（scorer.py 的
+retry/backoff 邏輯已經修好，這支是回頭幫「已經寫進 Notion 的舊資料」補分）。
 
 同時處理：把新加進 exclude_domains 的晶片/硬體驗證職缺（is_intern() 現在
 會擋掉的）從 Notion 移除（archived），這些是使用者明確說不要的職缺。
@@ -11,10 +10,18 @@ backfill_fit_grade.py — 一次性維護腳本
 Notion 沒有存職缺全文（description），只能用 title + company 讓 grade_fit()
 用比較保守的方式判斷（grade_fit 本來就支援這種「只有標題」的情況）。
 
-用法：python3 backfill_fit_grade.py
+2026-08-31：Notion 裡缺 Fit Grade 的總共有 3280 筆（含 Fit Grade 這個欄位
+還沒存在之前的所有舊資料），遠超過單日額度，使用者決定先只補當天新增的，
+所以這裡加上日期篩選（Job Applications 用 Applied Date、Big Tech Watchlist
+用 Found Date），預設抓今天。
+
+用法：python3 backfill_fit_grade.py [YYYY-MM-DD]（不帶參數預設今天）
 """
 
+import sys
 import time
+from datetime import date
+
 import requests
 
 from config import NOTION_TOKEN, NOTION_DB_JOBS, NOTION_DB_BIGTECH
@@ -27,13 +34,18 @@ HEADERS = {
 }
 
 
-def _query_missing_grade(db_id: str) -> list[dict]:
+def _query_missing_grade(db_id: str, date_property: str, date_value: str) -> list[dict]:
     pages = []
     cursor = None
     while True:
         payload = {
             "page_size": 100,
-            "filter": {"property": "Fit Grade", "select": {"is_empty": True}},
+            "filter": {
+                "and": [
+                    {"property": "Fit Grade", "select": {"is_empty": True}},
+                    {"property": date_property, "date": {"equals": date_value}},
+                ]
+            },
         }
         if cursor:
             payload["start_cursor"] = cursor
@@ -87,11 +99,19 @@ def _update_grade(page_id: str, grade: str, reason: str, existing_notes: str) ->
 
 
 def run():
+    target_date = sys.argv[1] if len(sys.argv) > 1 else date.today().isoformat()
+    print(f"📅 只補 {target_date} 這天新增的職缺")
     stats = {"graded": 0, "archived_verification": 0, "no_grade": 0, "failed": 0}
 
-    for db_name, db_id in [("Job Applications", NOTION_DB_JOBS), ("Big Tech Watchlist", NOTION_DB_BIGTECH)]:
-        pages = _query_missing_grade(db_id)
-        print(f"\n📂 {db_name}：{len(pages)} 筆缺 Fit Grade")
+    # Job Applications 用 Applied Date、Big Tech Watchlist 用 Found Date
+    # （notion_writer.write_job() 寫入時就是分別用這兩個日期欄位）
+    dbs = [
+        ("Job Applications", NOTION_DB_JOBS, "Applied Date"),
+        ("Big Tech Watchlist", NOTION_DB_BIGTECH, "Found Date"),
+    ]
+    for db_name, db_id, date_property in dbs:
+        pages = _query_missing_grade(db_id, date_property, target_date)
+        print(f"\n📂 {db_name}：{len(pages)} 筆缺 Fit Grade（{target_date}）")
 
         for page in pages:
             page_id = page["id"]

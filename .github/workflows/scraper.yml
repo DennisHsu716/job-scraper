@@ -41,6 +41,13 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
+      # Meta 的職缺頁面是純前端 SPA，沒有公開 API，只能用真的瀏覽器監聽
+      # 網路層回應（見 scrapers.py 的 _scrape_meta_jobs()）。--with-deps
+      # 順便裝 Ubuntu runner 上跑無頭瀏覽器需要的系統依賴，不然 chromium
+      # 常會因為缺系統函式庫直接啟動失敗。
+      - name: Install Playwright Chromium
+        run: playwright install --with-deps chromium
+
       - name: Run scraper
         env:
           NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
