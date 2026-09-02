@@ -204,7 +204,7 @@
     "site": "frontier_career_site"
   },
   "comcast": {
-    "failed_at": 1788277055.4149325
+    "failed_at": 1788362183.8655171
   },
   "charter": {
     "failed_at": 1787167322.206377
@@ -330,7 +330,7 @@
     "site": "cartera"
   },
   "accenture": {
-    "failed_at": 1788277091.0822966
+    "failed_at": 1788362206.0377507
   },
   "chevron": {
     "version": "wd5",
@@ -376,7 +376,7 @@
     "failed_at": 1787253642.2839339
   },
   "brunswick": {
-    "failed_at": 1788277056.195332
+    "failed_at": 1788362189.3285642
   },
   "lego": {
     "version": "wd103",
@@ -387,7 +387,7 @@
     "site": "covenir"
   },
   "netflix": {
-    "failed_at": 1788277056.3064992
+    "failed_at": 1788362189.1993895
   },
   "ensemblehp": {
     "version": "wd5",
@@ -414,14 +414,14 @@
     "site": "scs"
   },
   "centific": {
-    "failed_at": 1788277056.9257925
+    "failed_at": 1788362190.233348
   },
   "nelnet": {
     "version": "wd1",
     "site": "factsmgt"
   },
   "ancestry": {
-    "failed_at": 1788277056.4859052
+    "failed_at": 1788362189.7875135
   },
   "agilent": {
     "version": "wd5",
@@ -444,7 +444,7 @@
     "site": "life-at-astreya-opportunities"
   },
   "kiongroup": {
-    "failed_at": 1788277087.0149083
+    "failed_at": 1788362190.8090968
   },
   "asmglobal": {
     "version": "wd1",
@@ -537,14 +537,14 @@
     "failed_at": 1787962047.3021615
   },
   "osv-cci": {
-    "failed_at": 1788277088.4356027
+    "failed_at": 1788362206.832449
   },
   "draper": {
     "version": "wd5",
     "site": "draper_careers"
   },
   "rockwellautomation": {
-    "failed_at": 1788277072.5735426
+    "failed_at": 1788362204.3008645
   },
   "charlottenc": {
     "version": "wd12",
@@ -582,7 +582,7 @@
     "site": "americas"
   },
   "spe": {
-    "failed_at": 1788277082.0063312
+    "failed_at": 1788362205.0084186
   },
   "bah": {
     "version": "wd1",
@@ -875,7 +875,8 @@
     "site": "favorite_external_careers"
   },
   "academicpartnerships": {
-    "failed_at": 1788277132.83099
+    "version": "wd5",
+    "site": "academicpartnerships"
   },
   "academyofartuniversity": {
     "version": "wd5",
@@ -934,14 +935,16 @@
     "site": "careers"
   },
   "acquirebpo": {
-    "failed_at": 1788277137.7971568
+    "version": "wd3",
+    "site": "acquire"
   },
   "acrisure": {
     "version": "wd1",
     "site": "acrisure"
   },
   "acronis": {
-    "failed_at": 1788277136.8782275
+    "version": "wd3",
+    "site": "acronis_careers"
   },
   "acrt": {
     "version": "wd1",
@@ -952,7 +955,8 @@
     "site": "acscan"
   },
   "activision": {
-    "failed_at": 1788277141.8817096
+    "version": "wd1",
+    "site": "abm_external_careers"
   },
   "acuityinternational": {
     "version": "wd5",
@@ -979,7 +983,8 @@
     "site": "a-dec"
   },
   "adfinc": {
-    "failed_at": 1788277141.933564
+    "version": "wd1",
+    "site": "external_idf"
   },
   "adient": {
     "version": "wd3",
@@ -1006,7 +1011,8 @@
     "site": "external"
   },
   "adva": {
-    "failed_at": 1788277141.9495409
+    "version": "wd3",
+    "site": "ans"
   },
   "adventhealth": {
     "version": "wd12",
@@ -1025,7 +1031,8 @@
     "site": "aeci"
   },
   "aegion": {
-    "failed_at": 1788277147.392046
+    "version": "wd501",
+    "site": "aegion_careers"
   },
   "aegislondon": {
     "version": "wd3",
@@ -1060,7 +1067,8 @@
     "site": "aes_andes"
   },
   "aett": {
-    "failed_at": 1788277152.0963771
+    "version": "wd3",
+    "site": "stax"
   },
   "agcbio": {
     "version": "wd5",
@@ -1135,14 +1143,16 @@
     "site": "aig"
   },
   "aimcodevco": {
-    "failed_at": 1788277159.1460495
+    "version": "wd5",
+    "site": "aimco"
   },
   "aimco": {
     "version": "wd10",
     "site": "aimcocareers"
   },
   "aimia": {
-    "failed_at": 1788277159.876587
+    "version": "wd3",
+    "site": "aimia_career_site"
   },
   "aims": {
     "version": "wd1",
@@ -1217,7 +1227,8 @@
     "site": "careers_alcon"
   },
   "alcority": {
-    "failed_at": 1788277169.0153418
+    "version": "wd1",
+    "site": "alcority"
   },
   "alegeus": {
     "version": "wd1",
@@ -1244,7 +1255,8 @@
     "site": "aliaxis"
   },
   "alight": {
-    "failed_at": 1788277165.0762198
+    "version": "wd5",
+    "site": "careers"
   },
   "aligneddc": {
     "version": "wd12",
@@ -1367,10 +1379,12 @@
     "site": "alto_external_career_site"
   },
   "altron": {
-    "failed_at": 1788277185.0552678
+    "version": "wd3",
+    "site": "altron_careers"
   },
   "altru": {
-    "failed_at": 1788277173.6292164
+    "version": "wd1",
+    "site": "careers"
   },
   "altusgroup": {
     "version": "wd3",
@@ -1385,7 +1399,8 @@
     "site": "alyeska_pipeline_service_company"
   },
   "amadeus": {
-    "failed_at": 1788277188.4659588
+    "version": "wd3",
+    "site": "jobs"
   },
   "amarillo": {
     "version": "wd5",
@@ -1484,10 +1499,12 @@
     "site": "amn_careers"
   },
   "ampath": {
-    "failed_at": 1788277185.9221704
+    "version": "wd3",
+    "site": "ampathcareers"
   },
   "amplify": {
-    "failed_at": 1788277185.8806882
+    "version": "wd1",
+    "site": "amplify_careers"
   },
   "amplity": {
     "version": "wd1",
@@ -1614,7 +1631,8 @@
     "site": "aptos"
   },
   "apttus": {
-    "failed_at": 1788277190.1249983
+    "version": "wd5",
+    "site": "conga-external"
   },
   "aqa": {
     "version": "wd3",
@@ -1701,7 +1719,8 @@
     "site": "career-armacell"
   },
   "armaninollp": {
-    "failed_at": 1788277199.1531668
+    "version": "wd1",
+    "site": "amf"
   },
   "arraytechinc": {
     "version": "wd5",
@@ -1716,7 +1735,8 @@
     "site": "city_of_arvada_external_career_site"
   },
   "ascenaretail": {
-    "failed_at": 1788277201.7958739
+    "version": "wd5",
+    "site": "us_corporate_jobs"
   },
   "ascendperformancematerials": {
     "version": "wd1",
@@ -1731,10 +1751,12 @@
     "site": "asg"
   },
   "ascential": {
-    "failed_at": 1788277210.7077017
+    "version": "wd3",
+    "site": "asc"
   },
   "ascentsolutions": {
-    "failed_at": 1788277211.4079332
+    "version": "wd1",
+    "site": "external"
   },
   "asco": {
     "version": "wd5",
@@ -1765,7 +1787,8 @@
     "site": "asmlext1"
   },
   "asos": {
-    "failed_at": 1788277214.1817417
+    "version": "wd3",
+    "site": "externalcareers"
   },
   "aspca": {
     "version": "wd1",
@@ -1816,7 +1839,8 @@
     "site": "asuep"
   },
   "asuprep": {
-    "failed_at": 1788277217.8662417
+    "version": "wd5",
+    "site": "asup"
   },
   "asurion": {
     "version": "wd5",
@@ -1847,7 +1871,8 @@
     "site": "external"
   },
   "atheneum": {
-    "failed_at": 1788277219.0791795
+    "version": "wd103",
+    "site": "atheneum"
   },
   "athene": {
     "version": "wd5",
@@ -1926,7 +1951,8 @@
     "site": "ext"
   },
   "autodoc": {
-    "failed_at": 1788277222.955421
+    "version": "wd3",
+    "site": "autodoc_group"
   },
   "automationanywhere": {
     "version": "wd5",
@@ -1937,7 +1963,8 @@
     "site": "autostore"
   },
   "avant": {
-    "failed_at": 1788277223.0435052
+    "version": "wd1",
+    "site": "external_careers"
   },
   "avav": {
     "version": "wd1",
@@ -1980,7 +2007,8 @@
     "site": "external"
   },
   "avon": {
-    "failed_at": 1788277226.8004293
+    "version": "wd5",
+    "site": "naturaandcocareers"
   },
   "awc": {
     "version": "wd3",
@@ -2031,7 +2059,8 @@
     "site": "azelis_careers"
   },
   "azenta": {
-    "failed_at": 1788277229.0051382
+    "version": "wd1",
+    "site": "azenta_external_site"
   },
   "aztecgroup": {
     "version": "wd103",
@@ -2074,7 +2103,8 @@
     "site": "btcareers"
   },
   "baldwinriskpartners": {
-    "failed_at": 1788277234.0330575
+    "version": "wd1",
+    "site": "brp"
   },
   "baldwin": {
     "version": "wd1",
@@ -2097,7 +2127,8 @@
     "site": "external"
   },
   "bamfunds": {
-    "failed_at": 1788277244.7734804
+    "version": "wd1",
+    "site": "external"
   },
   "bankatfirst": {
     "version": "wd1",
@@ -2112,7 +2143,8 @@
     "site": "careers"
   },
   "bardmaterials": {
-    "failed_at": 1788277252.403502
+    "version": "wd5",
+    "site": "bardmaterials_careers"
   },
   "barings": {
     "version": "wd1",
@@ -2123,7 +2155,8 @@
     "site": "faculty"
   },
   "barnhillcontracting": {
-    "failed_at": 1788277251.2220497
+    "version": "wd5",
+    "site": "barnhill_opportunities"
   },
   "barryu": {
     "version": "wd5",
@@ -2166,7 +2199,8 @@
     "site": "jobsatbayware"
   },
   "bbby": {
-    "failed_at": 1788277252.8595679
+    "version": "wd5",
+    "site": "bed_bath_beyond_distribution_jobs"
   },
   "bbb": {
     "version": "wd501",
@@ -2237,8 +2271,7 @@
     "site": "careers"
   },
   "bcfs": {
-    "version": "wd5",
-    "site": "bcfscareers"
+    "failed_at": 1788362227.6502624
   },
   "bcidaho": {
     "version": "wd5",
@@ -2277,8 +2310,7 @@
     "site": "external"
   },
   "beachbody": {
-    "version": "wd1",
-    "site": "careers"
+    "failed_at": 1788362242.1581123
   },
   "beautyhealth": {
     "version": "wd12",
@@ -2289,8 +2321,7 @@
     "site": "beca"
   },
   "beckgroup": {
-    "version": "wd1",
-    "site": "beckgroupexternal"
+    "failed_at": 1788362244.564482
   },
   "becu": {
     "version": "wd1",
@@ -2321,8 +2352,7 @@
     "site": "careers-corporate"
   },
   "bellhowell": {
-    "version": "wd5",
-    "site": "bh_external"
+    "failed_at": 1788362248.8738298
   },
   "bellpartnersinc": {
     "version": "wd5",
@@ -2337,16 +2367,14 @@
     "site": "ext"
   },
   "benchmark": {
-    "version": "wd1",
-    "site": "benchmark_careers"
+    "failed_at": 1788362249.6668463
   },
   "beneva": {
     "version": "wd10",
     "site": "benevasite_carriere"
   },
   "bentley": {
-    "version": "wd1",
-    "site": "faculty"
+    "failed_at": 1788362253.0168266
   },
   "berklee": {
     "version": "wd1",
@@ -2385,8 +2413,7 @@
     "site": "international"
   },
   "bgea": {
-    "version": "wd1",
-    "site": "bgea_careers"
+    "failed_at": 1788362251.0335906
   },
   "bgfoods": {
     "version": "wd1",
@@ -2401,8 +2428,7 @@
     "site": "biamp"
   },
   "bigcommerce": {
-    "version": "wd12",
-    "site": "bigcommerce"
+    "failed_at": 1788362255.6231458
   },
   "biibhr": {
     "version": "wd3",
@@ -2425,12 +2451,10 @@
     "site": "lifeatbinus"
   },
   "bioclinica": {
-    "version": "wd1",
-    "site": "bioclinica_careers"
+    "failed_at": 1788362263.6460981
   },
   "biocodex": {
-    "version": "wd3",
-    "site": "biocodex_careers"
+    "failed_at": 1788362264.1236298
   },
   "biomarpeople": {
     "version": "wd3",
@@ -2469,16 +2493,14 @@
     "site": "externalcareers"
   },
   "blackknight": {
-    "version": "wd1",
-    "site": "bkc"
+    "failed_at": 1788362272.5085676
   },
   "blackstone": {
     "version": "wd1",
     "site": "blackstone_campus_careers"
   },
   "blankfactor": {
-    "version": "wd12",
-    "site": "blankfactor_external"
+    "failed_at": 1788362269.3191166
   },
   "blattner": {
     "version": "wd5",
@@ -2493,8 +2515,7 @@
     "site": "blinkcharging"
   },
   "blockone": {
-    "version": "wd3",
-    "site": "blockone"
+    "failed_at": 1788362274.4316416
   },
   "bloomberg": {
     "version": "wd1",
@@ -2505,8 +2526,7 @@
     "site": "bloomenergycareers"
   },
   "blucora": {
-    "version": "wd1",
-    "site": "careers"
+    "failed_at": 1788362274.9327078
   },
   "bluemeridian": {
     "version": "wd12",
@@ -2533,8 +2553,7 @@
     "site": "externa"
   },
   "boarshead": {
-    "version": "wd1",
-    "site": "bhc"
+    "failed_at": 1788362276.111702
   },
   "bobsdf": {
     "version": "wd1",
@@ -2545,8 +2564,7 @@
     "site": "bolidenjobs"
   },
   "bonadio": {
-    "version": "wd5",
-    "site": "bonadio_careers"
+    "failed_at": 1788362279.3128603
   },
   "bonterra": {
     "version": "wd1",
@@ -2569,8 +2587,7 @@
     "site": "borr_career_site"
   },
   "boseallaboutme": {
-    "version": "wd1",
-    "site": "bose_careers"
+    "failed_at": 1788362281.1155446
   },
   "bostondynamics": {
     "version": "wd1",
@@ -2617,8 +2634,7 @@
     "site": "jobs"
   },
   "braunability": {
-    "version": "wd1",
-    "site": "arch_retail_careers"
+    "failed_at": 1788362279.3979158
   },
   "braunintertec": {
     "version": "wd5",
@@ -2669,8 +2685,7 @@
     "site": "airnorth"
   },
   "broadinstitute": {
-    "version": "wd1",
-    "site": "broad_institute"
+    "failed_at": 1788362281.2894855
   },
   "broadlawns": {
     "version": "wd501",
@@ -2717,8 +2732,7 @@
     "site": "external_careers"
   },
   "brown": {
-    "version": "wd5",
-    "site": "job"
+    "failed_at": 1788362285.5878649
   },
   "browserstack": {
     "version": "wd3",
@@ -2761,8 +2775,7 @@
     "site": "bullish"
   },
   "bumble": {
-    "version": "wd3",
-    "site": "bumble_careers"
+    "failed_at": 1788362297.119855
   },
   "buncombecounty": {
     "version": "wd1",
@@ -2777,20 +2790,17 @@
     "site": "bguk_event_landing"
   },
   "burkert": {
-    "version": "wd3",
-    "site": "burkert-career"
+    "failed_at": 1788362307.2997348
   },
   "burnesspaull": {
     "version": "wd3",
     "site": "our-vacancies"
   },
   "burrellcenter": {
-    "version": "wd5",
-    "site": "bbh"
+    "failed_at": 1788362308.0635908
   },
   "busey": {
-    "version": "wd5",
-    "site": "busey"
+    "failed_at": 1788362309.9302294
   },
   "bwcterminals": {
     "version": "wd12",
@@ -2801,8 +2811,7 @@
     "site": "deluxe_external"
   },
   "byuhi": {
-    "version": "wd1",
-    "site": "byu_h"
+    "failed_at": 1788362311.5289385
   },
   "byu": {
     "version": "wd1",
@@ -2845,8 +2854,7 @@
     "site": "computer_aid"
   },
   "calabrio": {
-    "version": "wd5",
-    "site": "calabriohq"
+    "failed_at": 1788362316.06919
   },
   "calibercollision": {
     "version": "wd1",
@@ -2885,8 +2893,7 @@
     "site": "camaco"
   },
   "cambiahealth": {
-    "version": "wd1",
-    "site": "external"
+    "failed_at": 1788362317.4827428
   },
   "cambiumlearning": {
     "version": "wd1",
@@ -2913,8 +2920,7 @@
     "site": "marigold"
   },
   "campbellsville": {
-    "version": "wd1",
-    "site": "cu_workstudy"
+    "failed_at": 1788362319.8721826
   },
   "campingworld": {
     "version": "wd5",
@@ -2961,8 +2967,7 @@
     "site": "cfv"
   },
   "capfed": {
-    "version": "wd1",
-    "site": "capfed_careers"
+    "failed_at": 1788362323.478845
   },
   "capgroup": {
     "version": "wd1",
@@ -2989,16 +2994,14 @@
     "site": "capitaglobal"
   },
   "caprisun": {
-    "version": "wd3",
-    "site": "jobs"
+    "failed_at": 1788362330.7252917
   },
   "carbery": {
     "version": "wd3",
     "site": "synergy_external_careers"
   },
   "carbonhealth": {
-    "version": "wd1",
-    "site": "careers"
+    "failed_at": 1788362331.204166
   },
   "cardinalhealth": {
     "version": "wd1",
@@ -3009,8 +3012,7 @@
     "site": "cardlyticsexternalcareersite"
   },
   "cardno": {
-    "version": "wd3",
-    "site": "cardno_careers"
+    "failed_at": 1788362331.1817055
   },
   "cardworks": {
     "version": "wd12",
@@ -3065,8 +3067,7 @@
     "site": "cart"
   },
   "castandcrew": {
-    "version": "wd5",
-    "site": "backstage"
+    "failed_at": 1788362337.9116354
   },
   "catalent": {
     "version": "wd1",
@@ -3077,8 +3078,7 @@
     "site": "catalight"
   },
   "catalyte": {
-    "version": "wd1",
-    "site": "catalyte"
+    "failed_at": 1788362340.1273801
   },
   "cba": {
     "version": "wd3",
@@ -3165,8 +3165,7 @@
     "site": "ceh_careers"
   },
   "celltrionhealthcare": {
-    "version": "wd3",
-    "site": "celltrionjapan"
+    "failed_at": 1788362346.2067018
   },
   "cemstone": {
     "version": "wd1",
@@ -3193,8 +3192,7 @@
     "site": "centerstonecareers"
   },
   "centier": {
-    "version": "wd1",
-    "site": "centierbankcareers"
+    "failed_at": 1788362346.2560463
   },
   "central1resources": {
     "version": "wd10",
@@ -3213,12 +3211,10 @@
     "site": "centric"
   },
   "centrify": {
-    "version": "wd1",
-    "site": "external"
+    "failed_at": 1788362347.1987033
   },
   "centrotecgroup": {
-    "version": "wd3",
-    "site": "centrotec"
+    "failed_at": 1788362348.3305295
   },
   "cerberus": {
     "version": "wd1",
@@ -3237,24 +3233,21 @@
     "site": "cerved"
   },
   "cesco": {
-    "version": "wd5",
-    "site": "cescocareers"
+    "failed_at": 1788362350.7728834
   },
   "ceu": {
     "version": "wd3",
     "site": "blb"
   },
   "cfbhfg": {
-    "version": "wd12",
-    "site": "externalcareers"
+    "failed_at": 1788362350.0449824
   },
   "cfdsny": {
     "version": "wd12",
     "site": "cfds"
   },
   "cff": {
-    "version": "wd1",
-    "site": "explore-career-opportunities"
+    "failed_at": 1788362353.087824
   },
   "cfindustries": {
     "version": "wd1",
@@ -3269,8 +3262,7 @@
     "site": "cgb_careers"
   },
   "cgg": {
-    "version": "wd103",
-    "site": "careers"
+    "failed_at": 1788362363.723688
   },
   "cgm": {
     "version": "wd3",
@@ -3309,11 +3301,10 @@
     "site": "chaucer_group_careers"
   },
   "checkout": {
-    "version": "wd3",
-    "site": "checkoutcareers"
+    "failed_at": 1788362371.8947508
   },
   "chemours": {
-    "failed_at": 1788277089.9525785
+    "failed_at": 1788362207.5172873
   },
   "chenmed": {
     "version": "wd1",
@@ -3324,8 +3315,7 @@
     "site": "external_site"
   },
   "chess": {
-    "version": "wd1",
-    "site": "chess"
+    "failed_at": 1788362373.4308317
   },
   "chesterfield": {
     "version": "wd5",
@@ -3352,16 +3342,14 @@
     "site": "tcp01"
   },
   "choc": {
-    "version": "wd5",
-    "site": "careers"
+    "failed_at": 1788362375.0313518
   },
   "choicehotels": {
     "version": "wd5",
     "site": "external"
   },
   "chop": {
-    "version": "wd5",
-    "site": "chopexternalcareers"
+    "failed_at": 1788362376.3978724
   },
   "chordenergy": {
     "version": "wd1",
@@ -3392,8 +3380,7 @@
     "site": "chubbfs"
   },
   "chukchansigold": {
-    "version": "wd1",
-    "site": "cgrccareers"
+    "failed_at": 1788362377.5937402
   },
   "churchdwight": {
     "version": "wd1",
@@ -3540,8 +3527,7 @@
     "site": "claytonutz1"
   },
   "clayutility": {
-    "version": "wd5",
-    "site": "careers"
+    "failed_at": 1788362383.6767561
   },
   "clearchanneloutdoor": {
     "version": "wd5",
@@ -3572,8 +3558,7 @@
     "site": "cl_grupo_industrial_sitio_web"
   },
   "cliftonlarsonallen": {
-    "version": "wd1",
-    "site": "cla"
+    "failed_at": 1788362387.1283188
   },
   "clio": {
     "version": "wd3",
@@ -3584,12 +3569,10 @@
     "site": "external_career"
   },
   "cloudimperiumgames": {
-    "version": "wd1",
-    "site": "broadbean_external"
+    "failed_at": 1788362389.106958
   },
   "cloughgroup": {
-    "version": "wd3",
-    "site": "clough_wood"
+    "failed_at": 1788362389.1030211
   },
   "clunegc": {
     "version": "wd12",
@@ -5400,7 +5383,7 @@
     "site": "fmc"
   },
   "fnbcorp": {
-    "failed_at": 1788277114.9338715
+    "failed_at": 1788362211.1051123
   },
   "fnz": {
     "version": "wd3",
@@ -6795,7 +6778,7 @@
     "site": "abel"
   },
   "idexx": {
-    "failed_at": 1788277072.1453578
+    "failed_at": 1788362207.6296377
   },
   "idmcompanies": {
     "version": "wd1",
@@ -9982,7 +9965,7 @@
     "site": "parr"
   },
   "parsons": {
-    "failed_at": 1788277074.9104092
+    "failed_at": 1788362207.3325927
   },
   "patagonia": {
     "version": "wd503",
@@ -10305,7 +10288,7 @@
     "site": "cleantech"
   },
   "plexus": {
-    "failed_at": 1788277089.8025687
+    "failed_at": 1788362207.124616
   },
   "plmarketing": {
     "version": "wd12",
@@ -10632,7 +10615,7 @@
     "site": "qiagen"
   },
   "qtsdatacenters": {
-    "failed_at": 1788277089.7450082
+    "failed_at": 1788362206.9940486
   },
   "quadient": {
     "version": "wd3",
@@ -10735,7 +10718,7 @@
     "site": "rba_careers"
   },
   "rbc": {
-    "failed_at": 1788277090.5399523
+    "failed_at": 1788362206.9461675
   },
   "rbfcu": {
     "version": "wd5",
@@ -12518,7 +12501,7 @@
     "site": "callaway-careers"
   },
   "tcenergy": {
-    "failed_at": 1788277090.9772427
+    "failed_at": 1788362208.234057
   },
   "tcsedsystem": {
     "version": "wd1",
