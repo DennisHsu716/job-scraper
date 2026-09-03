@@ -80,7 +80,9 @@
     "northwoodspace": "Northwoodspace",
     "whatnot": "Whatnot",
     "pluralis-research": "Pluralis Research",
-    "valon": "Valon"
+    "valon": "Valon",
+    "hadrian-automation": "Hadrian Automation",
+    "reflect-orbital": "Reflect Orbital"
   },
   "workday": {
     "cat": "Cat",
@@ -289,7 +291,15 @@
     "genpt": "Genpt",
     "usfoods": "Usfoods",
     "altera": "Altera",
-    "clearwateranalytics": "Clearwateranalytics"
+    "clearwateranalytics": "Clearwateranalytics",
+    "plains": "Plains",
+    "alliedsolutions": "Alliedsolutions",
+    "rsm": "Rsm",
+    "hdsupply": "Hdsupply",
+    "clorox": "Clorox",
+    "baird": "Baird",
+    "aimco": "Aimco",
+    "sensata": "Sensata"
   },
   "greenhouse": {
     "ctccampusboard": "Ctccampusboard",
@@ -374,7 +384,11 @@
     "katalyst": "Katalyst",
     "integrainterns": "Integrainterns",
     "devtechnology": "Devtechnology",
-    "perpay": "Perpay"
+    "perpay": "Perpay",
+    "nisc": "Nisc",
+    "testnisc": "Testnisc",
+    "internshiplist2000": "Internshiplist2000",
+    "fspco-op012325": "Fspco Op012325"
   },
   "lever": {
     "palantir": "Palantir",
@@ -424,6 +438,7 @@
     "capula-investment-management-ltd": "Capula Investment Management Ltd",
     "western-magnetics": "Western Magnetics",
     "wallstreetquants": "Wallstreetquants",
-    "twgai": "Twgai"
+    "twgai": "Twgai",
+    "onlogic-inc": "Onlogic Inc"
   }
 }
