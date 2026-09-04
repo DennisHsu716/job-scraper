@@ -168,6 +168,12 @@ def _embed_text(text: str, timeout: float = 10):
             _semantic_disabled = True
             return None
         return values
+    except (requests.exceptions.Timeout, requests.exceptions.ConnectionError,
+            requests.exceptions.ChunkedEncodingError):
+        # 連線層級的暫時性問題，跟 grade_fit() 同樣的教訓——不代表整個 API
+        # 掛了，只跳過這一筆語意分數（fallback 回純關鍵字），不要整次執行
+        # 都停用，不然一次網路瞬斷就會讓後面全部職缺都拿不到語意分數修正
+        return None
     except Exception as e:
         print(f"  ⚠️  Gemini embedding API 呼叫失敗（{type(e).__name__}: {e}），這次執行改用純關鍵字分數")
         _semantic_disabled = True
@@ -406,9 +412,13 @@ E = 明顯不合適（等級不符、領域差太多），建議跳過
         cache["grades"][key] = {"grade": grade, "reason": reason}
         _save_job_score_cache()
         return grade, reason
-    except requests.exceptions.Timeout:
-        # 單筆逾時是暫時性的（生成模型比 embedding 慢，偶爾會拖超過），
-        # 只跳過這一筆，不要整次執行都停用
+    except (requests.exceptions.Timeout, requests.exceptions.ConnectionError,
+            requests.exceptions.ChunkedEncodingError):
+        # 連線層級的暫時性問題（逾時、連線被對方中斷、傳輸中斷...），這些
+        # 都發生在還沒拿到回應內容之前，不代表整個 API 掛了——2026-09 實測
+        # 一次 ConnectionError（RemoteDisconnected）就被舊邏輯誤判成
+        # 「API 全壞」，導致當天 179 筆候選裡 0 筆評到分。只跳過這一筆，
+        # 不要整次執行都停用，讓後面的職缺繼續正常評分。
         return "", ""
     except (KeyError, IndexError, TypeError, ValueError, json.JSONDecodeError) as e:
         # 這些都是「這一筆回應內容解析失敗」（缺欄位、型別不對、JSON 壞掉），
