@@ -25,14 +25,52 @@ from scorer import should_include, grade_fit, cycle_rank
 from notion_writer import get_existing_urls, write_job, build_why_it_fits, build_posted_note, is_big_tech
 
 
+_COMPANY_SUFFIXES = (" inc.", " inc", " llc", " corp.", " corp", " corporation", " co.", " ltd.", " ltd")
+
+
+def _normalize_company(company: str) -> str:
+    c = company.lower().strip()
+    for suffix in _COMPANY_SUFFIXES:
+        if c.endswith(suffix):
+            c = c[: -len(suffix)].strip()
+    return c
+
+
+def _normalize_title(title: str) -> str:
+    return title.lower().strip()
+
+
 def deduplicate(jobs: list[dict]) -> list[dict]:
+    """
+    先照網址完全去重（跟以前一樣），再多做一層跨來源去重：Simplify 這種
+    聚合器常常跟直接的 ATS 來源（Workday/Greenhouse/...）抓到同一個真實
+    職缺，但網址完全不同（Simplify 是自己站內的深連結），純網址比對抓不到。
+
+    只針對「Simplify 版本 vs 其他任何來源」比對 (公司, 標題)，命中就丟掉
+    Simplify 那筆，保留來源更完整的那筆（Simplify 的 description 只有
+    functions/majors 拼接的短字串，直接來源的 JD 全文豐富很多，評分/Fit
+    Grade 都更準）。不去比對「直接來源彼此之間」（例如 Workday vs
+    Greenhouse），因為同公司同標題的職缺在不同城市同時開缺很常見，那種是
+    真的不同職缺，硬比對 (公司, 標題) 會誤刪。
+    """
     seen_urls = set()
+    non_simplify_keys = {
+        (_normalize_company(job.get("company", "")), _normalize_title(job.get("title", "")))
+        for job in jobs
+        if job.get("_source") != "Simplify"
+    }
+
     unique = []
     for job in jobs:
         url = job.get("url", "")
-        if url and url not in seen_urls:
-            seen_urls.add(url)
-            unique.append(job)
+        if not url or url in seen_urls:
+            continue
+        if job.get("_source") == "Simplify":
+            key = (_normalize_company(job.get("company", "")), _normalize_title(job.get("title", "")))
+            if key in non_simplify_keys:
+                continue
+        seen_urls.add(url)
+        unique.append(job)
     return unique
 
 
@@ -67,6 +105,8 @@ def run():
         try:
             results = scraper()
             print(f"  ✓ {name}: {len(results)} 個原始職缺")
+            for job in results:
+                job["_source"] = name  # 給 deduplicate() 做跨來源比對用，不是要收錄的職缺欄位
             all_jobs.extend(results)
         except Exception as e:
             print(f"  ✗ {name}: 失敗 ({e})")
