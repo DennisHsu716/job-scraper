@@ -593,6 +593,8 @@ EXPLICIT_NO_SPONSOR_PHRASES = [
     "us person required", "u.s. person required",
     "must be a us person", "must be a u.s. person",
     "us persons only", "u.s. persons only",
+    "requires a us person", "requires a u.s. person",
+    "requires a us citizen", "requires a u.s. citizen",
     # 聲明句型「Candidates MUST BE authorized to work ... without
     # sponsorship」——用「must be」講死是必要條件，跟 EEO 問卷句用「Are
     # you...?」「Will you...?」問應徵者狀態完全不同語氣，不會誤傷那種
