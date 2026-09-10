@@ -639,13 +639,18 @@ DEGREE_UNDERGRAD_ONLY_PHRASES = [
 DEGREE_REQUIREMENT_WORDS = [
     "required", "require", "requires", "must", "pursuing", "enrolled", "seeking", "currently",
 ]
-DEGREE_PROXIMITY_WINDOW = 6
+DEGREE_PROXIMITY_WINDOW = 10  # 原本 6 太窄，"PhD in Computer Science or related field required" 這種常見句型量出來有 7 個字的距離，會漏放進來
 # 只要整篇 JD 任何地方出現這些字，就代表也收碩士生（或更高），不能排除，
 # 就算前面判斷「必須是學士」也一樣要留著（多學歷並列常見寫法：
 # "Bachelor's, Master's, or PhD" / "BS/MS" / "graduate student"）
 DEGREE_GRAD_LEVEL_SIGNALS = [
     "master", "masters", "master's", "graduate student", "grad student",
     "phd", "ph.d", "doctoral", "bs/ms", "b.s./m.s.", "bs or ms",
+]
+# is_phd_required() 專用：這些片語代表「MS 也符合資格」，"master" 這個字
+# 本身沒出現（寫成縮寫 MS），單純檢查 "master" in text 抓不到
+DEGREE_MS_ACCEPTABLE_SIGNALS = [
+    "ms/phd", "phd/ms", "ms or phd", "phd or ms", "m.s./ph.d", "ph.d./m.s.",
 ]
 
 # ─── 分數門檻 ──────────────────────────────────────────────────────────────────
