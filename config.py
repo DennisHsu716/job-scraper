@@ -609,6 +609,11 @@ EXPLICIT_NO_SPONSOR_PHRASES = [
     # 公司不會平白無故把整段 ITAR 法律定義塞進 JD——只要出現這段，代表
     # 別的地方一定有講這個職缺需要 U.S. Person，誤判風險很低
     "as defined in the itar", "certain protected individuals (e.g., refugees",
+    # ITAR 常見的另一種鋪陳句：「這個職缺會碰到受出口管制的資訊/物項，需要
+    # US Person 身分」，不特別依賴引號字元（不同 JD 來源引號渲染不一致，
+    # 直式/彎式引號都有可能，避免比對失敗），只抓引號前面這段夠獨特的文字
+    "require access to export-controlled information",
+    "requires access to export-controlled information",
     # 聲明句型「Candidates MUST BE authorized to work ... without
     # sponsorship」——用「must be」講死是必要條件，跟 EEO 問卷句用「Are
     # you...?」「Will you...?」問應徵者狀態完全不同語氣，不會誤傷那種
