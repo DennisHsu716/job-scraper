@@ -40,24 +40,33 @@ def _normalize_title(title: str) -> str:
     return title.lower().strip()
 
 
+# 聚合器來源：這些平台會把「別的公司自己的 ATS 上」的職缺重新索引一份，
+# 網址是聚合器自己站內的深連結（Simplify 是 jobId 深連結、Indeed 是
+# jk= 追蹤 ID），跟原始 ATS 的網址完全不同，純網址去重抓不到。2026-09
+# 實測發現不只 Simplify 有這問題，JobSpy 抓的 Indeed 結果一樣會跟 Lever
+# 直接抓到的同一個職缺重複（Immuta 的例子）。日後如果再發現新的聚合器
+# 來源也有一樣的問題，加進這個集合就好，不用重寫比對邏輯。
+_AGGREGATOR_SOURCES = {"Simplify", "Indeed + Google (JobSpy)"}
+
+
 def deduplicate(jobs: list[dict]) -> list[dict]:
     """
-    先照網址完全去重（跟以前一樣），再多做一層跨來源去重：Simplify 這種
-    聚合器常常跟直接的 ATS 來源（Workday/Greenhouse/...）抓到同一個真實
-    職缺，但網址完全不同（Simplify 是自己站內的深連結），純網址比對抓不到。
+    先照網址完全去重（跟以前一樣），再多做一層跨來源去重：_AGGREGATOR_SOURCES
+    裡的來源常常跟直接的 ATS 來源（Workday/Greenhouse/Lever/...）抓到同一個
+    真實職缺，但網址完全不同（聚合器是自己站內的深連結），純網址比對抓不到。
 
-    只針對「Simplify 版本 vs 其他任何來源」比對 (公司, 標題)，命中就丟掉
-    Simplify 那筆，保留來源更完整的那筆（Simplify 的 description 只有
-    functions/majors 拼接的短字串，直接來源的 JD 全文豐富很多，評分/Fit
-    Grade 都更準）。不去比對「直接來源彼此之間」（例如 Workday vs
-    Greenhouse），因為同公司同標題的職缺在不同城市同時開缺很常見，那種是
-    真的不同職缺，硬比對 (公司, 標題) 會誤刪。
+    只針對「聚合器來源版本 vs 非聚合器來源」比對 (公司, 標題)，命中就丟掉
+    聚合器那筆，保留來源更完整的那筆（聚合器的 description 通常比較薄，
+    直接來源的 JD 全文豐富很多，評分/Fit Grade 都更準）。不去比對「直接
+    來源彼此之間」（例如 Workday vs Greenhouse）或「聚合器彼此之間」，因為
+    同公司同標題的職缺在不同城市同時開缺很常見，那種是真的不同職缺，硬比對
+    (公司, 標題) 會誤刪。
     """
     seen_urls = set()
-    non_simplify_keys = {
+    direct_source_keys = {
         (_normalize_company(job.get("company", "")), _normalize_title(job.get("title", "")))
         for job in jobs
-        if job.get("_source") != "Simplify"
+        if job.get("_source") not in _AGGREGATOR_SOURCES
     }
 
     unique = []
@@ -65,9 +74,9 @@ def deduplicate(jobs: list[dict]) -> list[dict]:
         url = job.get("url", "")
         if not url or url in seen_urls:
             continue
-        if job.get("_source") == "Simplify":
+        if job.get("_source") in _AGGREGATOR_SOURCES:
             key = (_normalize_company(job.get("company", "")), _normalize_title(job.get("title", "")))
-            if key in non_simplify_keys:
+            if key in direct_source_keys:
                 continue
         seen_urls.add(url)
         unique.append(job)
