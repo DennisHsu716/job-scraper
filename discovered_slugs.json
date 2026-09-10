@@ -92,7 +92,11 @@
     "revel": "Revel",
     "talos-trading": "Talos Trading",
     "allen-control-systems": "Allen Control Systems",
-    "bedrock-robotics": "Bedrock Robotics"
+    "bedrock-robotics": "Bedrock Robotics",
+    "conductorai": "Conductorai",
+    "barnes": "Barnes",
+    "seqholdings": "Seqholdings",
+    "interplay": "Interplay"
   },
   "workday": {
     "cat": "Cat",
@@ -344,7 +348,23 @@
     "burlington": "Burlington",
     "allegion": "Allegion",
     "swbc": "Swbc",
-    "deluxe": "Deluxe"
+    "deluxe": "Deluxe",
+    "cboe": "Cboe",
+    "redhat": "Redhat",
+    "allstate": "Allstate",
+    "usaa": "Usaa",
+    "spgi": "Spgi",
+    "ovintiv": "Ovintiv",
+    "hmhw": "Hmhw",
+    "smucker": "Smucker",
+    "barr": "Barr",
+    "aero": "Aero",
+    "covestro": "Covestro",
+    "greatamerica": "Greatamerica",
+    "ag": "Ag",
+    "graco": "Graco",
+    "myhrhome": "Myhrhome",
+    "buildertrend": "Buildertrend"
   },
   "greenhouse": {
     "ctccampusboard": "Ctccampusboard",
@@ -444,7 +464,13 @@
     "rfsmart": "Rfsmart",
     "viamrobotics": "Viamrobotics",
     "chaosindustries": "Chaosindustries",
-    "eudia": "Eudia"
+    "eudia": "Eudia",
+    "wasabi": "Wasabi",
+    "pacificfusion": "Pacificfusion",
+    "hudl": "Hudl",
+    "rocketlab": "Rocketlab",
+    "lexingtonmedical": "Lexingtonmedical",
+    "amperesand": "Amperesand"
   },
   "lever": {
     "palantir": "Palantir",
@@ -479,7 +505,11 @@
     "foth": "Foth",
     "dynamiccatholic": "Dynamiccatholic",
     "neighbor": "Neighbor",
-    "protective": "Protective"
+    "protective": "Protective",
+    "shieldai": "Shieldai",
+    "immuta": "Immuta",
+    "cimgroup": "Cimgroup",
+    "crestoperations": "Crestoperations"
   },
   "workable": {
     "al-warren-oil-company-inc": "Al Warren Oil Company Inc",
@@ -501,6 +531,9 @@
     "twgai": "Twgai",
     "onlogic-inc": "Onlogic Inc",
     "enfos-inc": "Enfos Inc",
-    "perryhomes": "Perryhomes"
+    "perryhomes": "Perryhomes",
+    "smartflower-solar-llc": "Smartflower Solar Llc",
+    "syntiant": "Syntiant",
+    "coretek-services": "Coretek Services"
   }
 }
