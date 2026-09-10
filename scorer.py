@@ -17,7 +17,7 @@ from config import (
     SEMANTIC_WEIGHT, DENNIS_PROFILE_TEXT, DENNIS_RESUME_TEXT,
     VISA_NEGATION_WORDS, VISA_PROXIMITY_WINDOW, EXPLICIT_NO_SPONSOR_PHRASES,
     DEGREE_UNDERGRAD_ONLY_PHRASES, DEGREE_REQUIREMENT_WORDS,
-    DEGREE_PROXIMITY_WINDOW, DEGREE_GRAD_LEVEL_SIGNALS,
+    DEGREE_PROXIMITY_WINDOW, DEGREE_GRAD_LEVEL_SIGNALS, DEGREE_MS_ACCEPTABLE_SIGNALS,
 )
 
 # ─── Semantic scoring（Gemini embedding）──────────────────────────────────────
@@ -692,6 +692,23 @@ def has_explicit_no_sponsor(description: str) -> bool:
     return any(phrase in text_lower for phrase in EXPLICIT_NO_SPONSOR_PHRASES)
 
 
+def _find_requirement_idxs(words: list[str]) -> list[int]:
+    """
+    找出 DEGREE_REQUIREMENT_WORDS 裡的字在 words 出現的位置，排除掉被
+    「not」否定掉的（例如 "preferred but not required" 裡的 required
+    其實是「不要求」的意思，不該被當成有要求）。
+    """
+    requirement_set = set(DEGREE_REQUIREMENT_WORDS)
+    idxs = []
+    for i, w in enumerate(words):
+        if w not in requirement_set:
+            continue
+        if any(words[j] == "not" for j in range(max(0, i - 2), i)):
+            continue
+        idxs.append(i)
+    return idxs
+
+
 def is_bachelor_only(title: str, description: str) -> bool:
     """
     偵測 JD 是不是明確限定只收大學部學生（Dennis 是碩士生，這種職缺完全
@@ -720,14 +737,48 @@ def is_bachelor_only(title: str, description: str) -> bool:
 
     words = re.findall(r"[a-z']+", text_lower)
     bachelor_idxs = [i for i, w in enumerate(words) if w.startswith("bachelor")]
-    requirement_set = set(DEGREE_REQUIREMENT_WORDS)
-    requirement_idxs = [i for i, w in enumerate(words) if w in requirement_set]
+    requirement_idxs = _find_requirement_idxs(words)
     if not requirement_idxs:
         return False
 
     for bi in bachelor_idxs:
         for ri in requirement_idxs:
             if abs(bi - ri) <= DEGREE_PROXIMITY_WINDOW:
+                return True
+    return False
+
+
+def is_phd_required(title: str, description: str) -> bool:
+    """
+    跟 is_bachelor_only() 邏輯對稱，方向相反：Dennis 是碩士生，JD 明確
+    要求一定要 PhD（不接受碩士）的職缺也不適用，直接排除。
+
+    "phd"/"ph.d"/"ph.d." 這幾種寫法先正規化成同一個字，再用跟
+    is_bachelor_only() 一樣的「附近有必須語氣詞」判斷；只要整篇同時提到
+    "master"（例如 "Master's or PhD"、"MS/PhD"），代表碩士生也符合資格，
+    不排除。
+    """
+    text_lower = f"{title} {description}".lower()
+    normalized = re.sub(r"ph\.?d\.?", "phd", text_lower)
+
+    if "phd" not in normalized:
+        return False
+
+    if "master" in normalized:
+        return False  # 也接受碩士生，不排除
+
+    if any(signal in normalized for signal in DEGREE_MS_ACCEPTABLE_SIGNALS):
+        return False  # "MS/PhD" 這種縮寫寫法，"master" 字面沒出現但一樣接受碩士生
+
+    words = re.findall(r"[a-z']+", normalized)
+    phd_idxs = [i for i, w in enumerate(words) if w == "phd"]
+    requirement_idxs = _find_requirement_idxs(words)
+    if not requirement_idxs:
+        return False
+
+    for pi in phd_idxs:
+        for ri in requirement_idxs:
+            if abs(pi - ri) <= DEGREE_PROXIMITY_WINDOW:
                 return True
     return False
 
@@ -816,6 +867,7 @@ def should_include(title: str, description: str, location: str = "", url: str = 
       "wrong_cycle"  — 週期不符（例如 Fall 2026）
       "not_us"       — 判斷為非美國本土
       "bachelor_only" — JD 明確限定只收大學部學生，Dennis 是碩士生不適用
+      "phd_required" — JD 明確要求 PhD（不接受碩士），Dennis 是碩士生不適用
       "no_track_signal" — 完全沒有任何 SWE/MLE/DSE track 關鍵字訊號，
                           很可能是不相關領域（見 has_track_signal()）
       "no_sponsor"   — JD 清楚講明不贊助簽證/只收美國公民（見
@@ -836,6 +888,9 @@ def should_include(title: str, description: str, location: str = "", url: str = 
 
     if is_bachelor_only(title, description):
         return False, 0, "", "bachelor_only", False
+
+    if is_phd_required(title, description):
+        return False, 0, "", "phd_required", False
 
     if not has_track_signal(title, description):
         return False, 0, "", "no_track_signal", False

@@ -140,6 +140,7 @@ def run():
         "skipped_wrong_cycle": 0,
         "skipped_not_us": 0,
         "skipped_bachelor_only": 0,
+        "skipped_phd_required": 0,
         "skipped_no_track_signal": 0,
         "skipped_no_sponsor": 0,
         "skipped_hard_exclude": 0,
@@ -173,6 +174,8 @@ def run():
                 stats["skipped_not_us"] += 1
             elif reason == "bachelor_only":
                 stats["skipped_bachelor_only"] += 1
+            elif reason == "phd_required":
+                stats["skipped_phd_required"] += 1
             elif reason == "no_track_signal":
                 stats["skipped_no_track_signal"] += 1
             elif reason == "no_sponsor":
@@ -298,6 +301,7 @@ def run():
     print(f"  跳過 (週期不符): {stats['skipped_wrong_cycle']}")
     print(f"  跳過 (非美國地區): {stats['skipped_not_us']}")
     print(f"  跳過 (限大學部): {stats['skipped_bachelor_only']}")
+    print(f"  跳過 (要求PhD): {stats['skipped_phd_required']}")
     print(f"  跳過 (無 SWE/MLE/DSE 訊號): {stats['skipped_no_track_signal']}")
     print(f"  跳過 (明講不贊助簽證): {stats['skipped_no_sponsor']}")
     print(f"  跳過 (硬性排除關鍵字): {stats['skipped_hard_exclude']}")
