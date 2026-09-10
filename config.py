@@ -605,6 +605,10 @@ EXPLICIT_NO_SPONSOR_PHRASES = [
     "open only to us persons", "open only to u.s. persons",
     "open only to us citizens", "open only to u.s. citizens",
     "eligibility: must be a us person", "eligibility: must be a u.s. person",
+    # 這兩句本身只是在「定義」U.S. Person 是什麼，不是直接講「需要」，但
+    # 公司不會平白無故把整段 ITAR 法律定義塞進 JD——只要出現這段，代表
+    # 別的地方一定有講這個職缺需要 U.S. Person，誤判風險很低
+    "as defined in the itar", "certain protected individuals (e.g., refugees",
     # 聲明句型「Candidates MUST BE authorized to work ... without
     # sponsorship」——用「must be」講死是必要條件，跟 EEO 問卷句用「Are
     # you...?」「Will you...?」問應徵者狀態完全不同語氣，不會誤傷那種
