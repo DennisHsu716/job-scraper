@@ -565,9 +565,13 @@ VISA_PROXIMITY_WINDOW = 6  # 前後幾個字以內算「附近」
 # future?" 是在問應徵者的狀態，不是公司拒絕贊助，這裡的片語都是公司用第一人稱
 # 或絕對語氣明講「我們不贊助/必須是美國公民」，不會誤傷那種問卷句。
 EXPLICIT_NO_SPONSOR_PHRASES = [
-    "we do not sponsor", "we are unable to sponsor", "we cannot sponsor",
-    "we will not sponsor", "will not pursue visa sponsorship",
-    "will not pursue sponsorship", "does not sponsor visas", "not sponsor visas",
+    # 拿掉「we」的通用版——很多 JD 用公司名稱代替「we」（例如 "Shure will
+    # not sponsor..."），公司名稱有無限種列不完，這幾句本身就夠明確、不需要
+    # 綁定主詞也不會誤判成問句（問句是 "Will you..."/"Are you..." 開頭）
+    "will not sponsor", "does not sponsor", "is unable to sponsor", "cannot sponsor",
+    "we do not sponsor", "we are unable to sponsor",
+    "will not pursue visa sponsorship",
+    "will not pursue sponsorship", "not sponsor visas",
     "unable to sponsor visas", "unable to provide visa sponsorship",
     "does not provide visa sponsorship", "no visa sponsorship is available",
     "no sponsorship is available", "visa sponsorship is not available",
