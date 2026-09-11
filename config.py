@@ -614,6 +614,9 @@ EXPLICIT_NO_SPONSOR_PHRASES = [
     # 直式/彎式引號都有可能，避免比對失敗），只抓引號前面這段夠獨特的文字
     "require access to export-controlled information",
     "requires access to export-controlled information",
+    # 另一種常見鋪陳：「存取權限只提供給被歸類為...的人」，一樣不依賴
+    # 後面接的引號字元，只抓引號前這段夠獨特的文字
+    "provided only to individuals who are classified as",
     # 聲明句型「Candidates MUST BE authorized to work ... without
     # sponsorship」——用「must be」講死是必要條件，跟 EEO 問卷句用「Are
     # you...?」「Will you...?」問應徵者狀態完全不同語氣，不會誤傷那種
