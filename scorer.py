@@ -624,6 +624,11 @@ def _has_us_signal(text: str) -> bool:
     for code in US_STATE_CODES:
         if re.search(rf"\b{code}\b", normalized):
             return True
+    # 裸的 "US"（沒有句點，例如 "Onsite in the US"）同樣的道理要用大小寫
+    # 比對——"us" 是常見代名詞（"join us"、"contact us"），小寫比對會大量
+    # 誤判，只認全大寫的 US 才安全（GitHub Issue #2）
+    if re.search(r"\bUS\b", normalized):
+        return True
     return False
 
 
