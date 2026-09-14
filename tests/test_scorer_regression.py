@@ -1,0 +1,151 @@
+"""
+Tier 1 迴歸測試 — scorer.py
+
+每一條案例對應 scorer.py 註解裡記錄的一次真實事故（日期是事故發生的時間，
+不是這份測試寫的時間）。這些測試存在的意義：確保修過的 bug 不會被之後的
+改動悄悄改回去。之後每次修 scorer.py 的 bug，都應該在這裡補一條對應案例。
+"""
+
+from unittest.mock import MagicMock, patch
+
+import scorer
+
+
+# ─── should_include() 分數門檻 off-by-one ──────────────────────────────────
+# 2026-08：score_jd() 的 baseline（50）跟 MIN_SCORE（50）數字相同，should_include()
+# 原本用 `<` 判斷，導致「完全沒命中任何 CV_SKILLS 關鍵字」的職缺被誤判成「達標」
+# 而收錄。Gemini 額度用完、退回純關鍵字分數時特別容易觸發——一次執行 917 筆裡
+# 有 350 筆（38%）跟履歷完全無關的職缺（護理、藥師、行政助理...）就是這樣被
+# 誤收進 Notion 的。修法是改成 `<=`。
+
+def test_score_exactly_at_min_score_is_excluded():
+    title = "Software Intern"
+    description = "This is a software intern role based in California."
+    include, score, track, reason, _ = scorer.should_include(title, description)
+    assert score == 50
+    assert include is False
+    assert reason == "low_score"
+
+
+# ─── is_intern() 晶片驗證職缺誤放 ──────────────────────────────────────────
+# 2026-08：Tenstorrent 的 "Design/Formal Verification Intern" 靠標題裡的
+# CS 通用字眼過了 is_intern()，Fit Grade 給了 E 但沒有在收錄階段被擋下來——
+# 晶片驗證（design/formal/RTL/ASIC verification）是硬體工程職能，跟軟體業的
+# QA/測試工作完全不同領域。
+
+def test_chip_verification_intern_excluded():
+    assert scorer.is_intern("Design Verification Intern") is False
+    assert scorer.is_intern("Formal Verification Engineer Intern") is False
+
+
+# ─── has_track_signal() 無關領域靠泛用字衝到及格分 ─────────────────────────
+# 2026-08："Registered Mental Health Counselor Intern" 靠 CV_SKILLS 裡的泛用字
+# （"support"、"plan"）衝到 66 分，determine_track() 在完全沒有 track 關鍵字
+# 命中時又預設回傳 "SWE"，等於把「查無此類別」誤判成「這是 SWE 職缺」。
+# has_track_signal() 要求「至少要有一個正面訊號」才收錄，修的就是這個。
+
+def test_unrelated_domain_excluded_by_no_track_signal():
+    title = "Registered Mental Health Counselor Intern"
+    description = (
+        "Provide client support and treatment plan coordination "
+        "in our California office."
+    )
+    assert scorer.has_track_signal(title, description) is False
+    include, score, track, reason, _ = scorer.should_include(title, description)
+    assert include is False
+    assert reason == "no_track_signal"
+
+
+# ─── is_us_based() 黑名單改白名單 ──────────────────────────────────────────
+# 2026-08：舊版是黑名單排除法（列一份「不是美國的地方」清單），但清單永遠列
+# 不完——實測漏了 Malaysia、Thailand、Philippines、Vietnam、Israel、Belgium、
+# Portugal、Sweden、UAE、Chile、Colombia、Costa Rica、Türkiye、Slovakia...
+# 改成白名單（要找到明確美國訊號才收）之後，不用一直追加國家清單。
+
+def test_overseas_location_without_us_signal_excluded():
+    assert (
+        scorer.is_us_based(
+            "Software Engineer Intern", "", location="Kuala Lumpur, Malaysia"
+        )
+        is False
+    )
+
+
+def test_baja_california_not_confused_with_us_california():
+    """墨西哥下加利福尼亞州字面包含 "California"，不能誤判成美國加州。"""
+    assert (
+        scorer.is_us_based(
+            "Software Engineer Intern", "", location="Tijuana, Baja California"
+        )
+        is False
+    )
+
+
+def test_us_state_abbreviation_in_url_recognized():
+    """location 是 Workday 常見的通用字串「2 Locations」時，退回檢查 url。"""
+    assert (
+        scorer.is_us_based(
+            "Software Engineer Intern",
+            "",
+            location="2 Locations",
+            url="https://example.com/job/Overland-Park-KS/software-intern",
+        )
+        is True
+    )
+
+
+# ─── DEGREE_PROXIMITY_WINDOW 6 → 10 ────────────────────────────────────────
+# 原本窗口 6 太窄，"PhD in Computer Science or related field required" 這種
+# 常見句型量出來有 7 個字的距離，會漏放進來（誤判成沒有 PhD 要求）。
+
+def test_phd_required_phrase_with_wider_proximity_window():
+    assert (
+        scorer.is_phd_required(
+            "Research Intern",
+            "PhD in Computer Science or related field required.",
+        )
+        is True
+    )
+
+
+# ─── grade_fit() 連線層級錯誤誤判成整次停用 ────────────────────────────────
+# 2026-09：一次 ConnectionError（RemoteDisconnected）被舊邏輯誤判成「API 全
+# 壞」，導致當天 179 筆候選裡 0 筆評到分。連線層級的暫時性問題只該跳過這一筆，
+# 不該讓 _fit_grading_disabled 整次執行都關掉。
+
+def test_grade_fit_connection_error_does_not_disable_whole_run():
+    scorer._fit_grading_disabled = False
+    scorer._last_call_at.clear()
+    with patch.object(scorer, "GEMINI_API_KEYS", ["fake-key"]), patch.object(
+        scorer, "_load_job_score_cache", return_value={"grades": {}, "scores": {}}
+    ), patch(
+        "scorer.requests.post",
+        side_effect=scorer.requests.exceptions.ConnectionError(),
+    ):
+        grade, reason = scorer.grade_fit("SWE Intern", "Acme", "description")
+    assert grade == ""
+    assert scorer._fit_grading_disabled is False
+
+
+# ─── grade_fit() 回應格式不對誤判成整次停用 ────────────────────────────────
+# 2026-08：換成輕量模型後，某一筆回傳格式不對（模型沒遵守 responseMimeType
+# 的 schema，回傳陣列而不是物件）被舊邏輯誤判成「API 全壞」，導致 93 筆候選
+# 裡只有 10 筆評到分（前一天同一套邏輯是 43/43 全部評到分）。這種只是單筆
+# 回應內容解析失敗，不代表整個 API 掛了，只該跳過這一筆。
+
+def test_grade_fit_malformed_response_does_not_disable_whole_run():
+    scorer._fit_grading_disabled = False
+    scorer._last_call_at.clear()
+    fake_resp = MagicMock()
+    fake_resp.status_code = 200
+    fake_resp.json.return_value = {
+        "candidates": [
+            {"content": {"parts": [{"text": '["not", "a", "dict"]'}]}}
+        ]
+    }
+    with patch.object(scorer, "GEMINI_API_KEYS", ["fake-key"]), patch.object(
+        scorer, "_load_job_score_cache", return_value={"grades": {}, "scores": {}}
+    ), patch("scorer.requests.post", return_value=fake_resp):
+        grade, reason = scorer.grade_fit("SWE Intern", "Acme", "description")
+    assert grade == ""
+    assert scorer._fit_grading_disabled is False
