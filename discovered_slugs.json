@@ -105,7 +105,9 @@
     "ibotta": "Ibotta",
     "opengov": "Opengov",
     "withpace": "Withpace",
-    "cyvl": "Cyvl"
+    "cyvl": "Cyvl",
+    "gecko-robotics": "Gecko Robotics",
+    "antares": "Antares"
   },
   "workday": {
     "cat": "Cat",
@@ -409,7 +411,17 @@
     "raymondjames": "Raymondjames",
     "gfs": "Gfs",
     "dowjones": "Dowjones",
-    "3m": "3M"
+    "3m": "3M",
+    "tihinsurance": "Tihinsurance",
+    "liveoakbancshares": "Liveoakbancshares",
+    "basspro": "Basspro",
+    "q2ebanking": "Q2Ebanking",
+    "plastipak": "Plastipak",
+    "relx": "Relx",
+    "dfwairport": "Dfwairport",
+    "aspentech": "Aspentech",
+    "standoutforgood": "Standoutforgood",
+    "newperkinelmer": "Newperkinelmer"
   },
   "greenhouse": {
     "ctccampusboard": "Ctccampusboard",
@@ -529,7 +541,12 @@
     "workshop": "Workshop",
     "nationallifeinsurancecompany": "Nationallifeinsurancecompany",
     "ensco": "Ensco",
-    "singlestore": "Singlestore"
+    "singlestore": "Singlestore",
+    "mill": "Mill",
+    "quantiq": "Quantiq",
+    "aperaaiinc": "Aperaaiinc",
+    "duolingounirecruitment": "Duolingounirecruitment",
+    "brevium": "Brevium"
   },
   "lever": {
     "palantir": "Palantir",
@@ -597,6 +614,7 @@
     "perryhomes": "Perryhomes",
     "smartflower-solar-llc": "Smartflower Solar Llc",
     "syntiant": "Syntiant",
-    "coretek-services": "Coretek Services"
+    "coretek-services": "Coretek Services",
+    "raveaerospace": "Raveaerospace"
   }
 }
