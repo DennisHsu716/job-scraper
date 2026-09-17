@@ -72,6 +72,7 @@ DENNIS_PROFILE_TEXT = """
 ***REMOVED***
 ***REMOVED***
 ***REMOVED***
+***REMOVED***
 """.strip()
 
 # 履歷全文（從 ShaoHuang_Hsu(SWE).pdf 讀出來的，改履歷之後記得回來更新這段）。
@@ -81,11 +82,6 @@ DENNIS_PROFILE_TEXT = """
 # 時間、量化成果、學校/GPA）判斷資歷等級跟經驗契合度才會越準。
 DENNIS_RESUME_TEXT = """
 ***REMOVED***
-
-***REMOVED***
-***REMOVED***
-***REMOVED***
-***REMOVED***
 ***REMOVED***
 
 ***REMOVED***
@@ -99,19 +95,10 @@ DENNIS_RESUME_TEXT = """
 ***REMOVED***
 ***REMOVED***
 ***REMOVED***
-***REMOVED***
-***REMOVED***
-***REMOVED***
-***REMOVED***
 
 ***REMOVED***
 ***REMOVED***
 ***REMOVED***
-***REMOVED***
-***REMOVED***
-***REMOVED***
-***REMOVED***
-
 ***REMOVED***
 ***REMOVED***
 ***REMOVED***
@@ -128,6 +115,29 @@ DENNIS_RESUME_TEXT = """
 ***REMOVED***
 ***REMOVED***
 
+***REMOVED***
+***REMOVED***
+***REMOVED***
+***REMOVED***
+***REMOVED***
+***REMOVED***
+***REMOVED***
+
+***REMOVED***
+***REMOVED***
+***REMOVED***
+***REMOVED***
+***REMOVED***
+***REMOVED***
+***REMOVED***
+***REMOVED***
+***REMOVED***
+
+***REMOVED***
+***REMOVED***
+***REMOVED***
+***REMOVED***
+***REMOVED***
 ***REMOVED***
 ***REMOVED***
 ***REMOVED***
