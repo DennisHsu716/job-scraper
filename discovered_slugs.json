@@ -117,7 +117,10 @@
     "g2": "G2",
     "collinear-ai": "Collinear Ai",
     "cowboyspace": "Cowboyspace",
-    "grow-therapy": "Grow Therapy"
+    "grow-therapy": "Grow Therapy",
+    "leantechniques": "Leantechniques",
+    "afterquery": "Afterquery",
+    "qumulo": "Qumulo"
   },
   "workday": {
     "cat": "Cat",
@@ -478,7 +481,12 @@
     "capgroup": "Capgroup",
     "nb": "Nb",
     "kla": "Kla",
-    "maxar": "Maxar"
+    "maxar": "Maxar",
+    "synnex": "Synnex",
+    "zekelman": "Zekelman",
+    "semtech": "Semtech",
+    "dxctechnology": "Dxctechnology",
+    "cae": "Cae"
   },
   "greenhouse": {
     "ctccampusboard": "Ctccampusboard",
@@ -619,7 +627,12 @@
     "thebrattlegroup": "Thebrattlegroup",
     "botauto": "Botauto",
     "vikingglobalinvestors": "Vikingglobalinvestors",
-    "headlandstechnologiesllc": "Headlandstechnologiesllc"
+    "headlandstechnologiesllc": "Headlandstechnologiesllc",
+    "formlabsinternships": "Formlabsinternships",
+    "haigroup": "Haigroup",
+    "wurljobs": "Wurljobs",
+    "graphcore": "Graphcore",
+    "boxinc": "Boxinc"
   },
   "lever": {
     "palantir": "Palantir",
@@ -692,6 +705,7 @@
     "syntiant": "Syntiant",
     "coretek-services": "Coretek Services",
     "raveaerospace": "Raveaerospace",
-    "cogna": "Cogna"
+    "cogna": "Cogna",
+    "rentvision": "Rentvision"
   }
 }
