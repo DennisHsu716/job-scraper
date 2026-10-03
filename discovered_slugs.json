@@ -129,7 +129,9 @@
     "plot": "Plot",
     "dandy": "Dandy",
     "claylabs": "Claylabs",
-    "helion": "Helion"
+    "helion": "Helion",
+    "range": "Range",
+    "harvey": "Harvey"
   },
   "workday": {
     "cat": "Cat",
@@ -527,7 +529,9 @@
     "autodesk": "Autodesk",
     "regeneron": "Regeneron",
     "primient": "Primient",
-    "aba": "Aba"
+    "aba": "Aba",
+    "sterlingmets": "Sterlingmets",
+    "hl": "Hl"
   },
   "greenhouse": {
     "ctccampusboard": "Ctccampusboard",
@@ -691,7 +695,10 @@
     "riotgamesup": "Riotgamesup",
     "gassouth": "Gassouth",
     "datacor": "Datacor",
-    "profluent": "Profluent"
+    "profluent": "Profluent",
+    "arcboatcompany": "Arcboatcompany",
+    "xai": "Xai",
+    "natera": "Natera"
   },
   "lever": {
     "palantir": "Palantir",
@@ -738,7 +745,8 @@
     "kitware": "Kitware",
     "tri": "Tri",
     "cscgeneration-2": "Cscgeneration 2",
-    "patchmypc": "Patchmypc"
+    "patchmypc": "Patchmypc",
+    "shopback-2": "Shopback 2"
   },
   "workable": {
     "al-warren-oil-company-inc": "Al Warren Oil Company Inc",
@@ -767,6 +775,7 @@
     "raveaerospace": "Raveaerospace",
     "cogna": "Cogna",
     "rentvision": "Rentvision",
-    "mindex": "Mindex"
+    "mindex": "Mindex",
+    "scout-clean-energy": "Scout Clean Energy"
   }
 }
