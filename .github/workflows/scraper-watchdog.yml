@@ -1,0 +1,44 @@
+name: Job Scraper Watchdog
+
+# scraper.yml 的 schedule 觸發器不保證準時，GitHub 官方文件也寫了系統負載高
+# 時可能延遲甚至整天都不觸發（2026-08-26～27、2026-10-05 都發生過）。這個
+# workflow 在主排程預期的觸發時間之後再檢查一次：如果今天（UTC）完全沒有
+# scraper.yml 的 run（不管成功失敗，只要有 run 代表排程真的觸發了），就手動
+# 補一次 workflow_dispatch。
+#
+# 故意排在非整點、且晚主排程設定值（11:30 UTC）好幾小時，給主排程的觸發延遲
+# 跟執行時間（最長 120 分鐘）足夠的緩衝，不會把正常延遲的 run 誤判成沒觸發。
+on:
+  schedule:
+    - cron: "45 19 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  actions: write
+
+jobs:
+  check-and-backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check whether today's scraper run fired
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          today=$(date -u +%Y-%m-%d)
+          echo "Checking for scraper.yml runs created on $today (UTC)..."
+
+          runs_today=$(gh run list -R "${{ github.repository }}" \
+            --workflow=scraper.yml \
+            --limit 20 \
+            --json createdAt \
+            --jq "[.[] | select(.createdAt | startswith(\"$today\"))] | length")
+
+          echo "Runs found today: $runs_today"
+
+          if [ "$runs_today" -eq 0 ]; then
+            echo "No run today — GitHub's schedule trigger didn't fire. Backfilling now."
+            gh workflow run scraper.yml -R "${{ github.repository }}"
+          else
+            echo "Schedule already fired today, nothing to do."
+          fi
