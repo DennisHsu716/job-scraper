@@ -58,6 +58,11 @@ jobs:
       # 快取檔案（分批進度、已知公司、評分快取）要存回 repo，下次執行才接得上，
       # 不然 GitHub Actions 每次都是全新機器，分批機制會失效、Gemini 額度也會
       # 因為重複打 API 而浪費。
+      # 2026-10-05：這步曾經在 main 被別的東西（手動 push、watchdog 補跑等）
+      # 超前時直接被拒絕（non-fast-forward），導致這次爬到的 cache 整個沒存回
+      # repo、等於白跑一次。改成 push 失敗就 pull --rebase 再重試；rebase 衝突
+      # 一律保留這次剛產生的 cache 內容（-X ours），因為它是這次 run 最新鮮、
+      # 最完整的版本。
       - name: Commit updated cache files
         run: |
           git config user.name "job-scraper-bot"
@@ -65,5 +70,18 @@ jobs:
           git add batch_state.json workday_cache.json discovered_slugs.json \
                   ats_directory_cache.json job_score_cache.json \
                   profile_embedding_cache.json 2>/dev/null || true
-          git diff --cached --quiet || git commit -m "chore: update scraper cache [skip ci]"
-          git push
+          git diff --cached --quiet && exit 0
+          git commit -m "chore: update scraper cache [skip ci]"
+
+          for attempt in 1 2 3 4 5; do
+            if git push; then
+              exit 0
+            fi
+            echo "Push rejected (attempt $attempt), rebasing onto latest main and retrying..."
+            git fetch origin main
+            git rebase -X ours origin/main
+            sleep $((attempt * 5))
+          done
+
+          echo "Failed to push cache updates after retries" >&2
+          exit 1
