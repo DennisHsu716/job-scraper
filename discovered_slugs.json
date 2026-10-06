@@ -131,7 +131,9 @@
     "claylabs": "Claylabs",
     "helion": "Helion",
     "range": "Range",
-    "harvey": "Harvey"
+    "harvey": "Harvey",
+    "pangramlabs": "Pangramlabs",
+    "tensorwave": "Tensorwave"
   },
   "workday": {
     "cat": "Cat",
@@ -532,7 +534,15 @@
     "aba": "Aba",
     "sterlingmets": "Sterlingmets",
     "hl": "Hl",
-    "spartannash": "Spartannash"
+    "spartannash": "Spartannash",
+    "revvity": "Revvity",
+    "osv-rubicon": "Osv Rubicon",
+    "midlandsb": "Midlandsb",
+    "expedia": "Expedia",
+    "associatedbank": "Associatedbank",
+    "kyndryl": "Kyndryl",
+    "jainglobal": "Jainglobal",
+    "fhlbc": "Fhlbc"
   },
   "greenhouse": {
     "ctccampusboard": "Ctccampusboard",
@@ -699,7 +709,12 @@
     "profluent": "Profluent",
     "arcboatcompany": "Arcboatcompany",
     "xai": "Xai",
-    "natera": "Natera"
+    "natera": "Natera",
+    "khanacademy": "Khanacademy",
+    "solutions": "Solutions",
+    "signifyd95": "Signifyd95",
+    "atoms": "Atoms",
+    "foundenergy": "Foundenergy"
   },
   "lever": {
     "palantir": "Palantir",
@@ -778,6 +793,8 @@
     "rentvision": "Rentvision",
     "mindex": "Mindex",
     "scout-clean-energy": "Scout Clean Energy",
-    "disa-technologies": "Disa Technologies"
+    "disa-technologies": "Disa Technologies",
+    "palona": "Palona",
+    "arondite": "Arondite"
   }
 }
