@@ -133,7 +133,9 @@
     "range": "Range",
     "harvey": "Harvey",
     "pangramlabs": "Pangramlabs",
-    "tensorwave": "Tensorwave"
+    "tensorwave": "Tensorwave",
+    "bobyard": "Bobyard",
+    "niantic-spatial": "Niantic Spatial"
   },
   "workday": {
     "cat": "Cat",
@@ -542,7 +544,10 @@
     "associatedbank": "Associatedbank",
     "kyndryl": "Kyndryl",
     "jainglobal": "Jainglobal",
-    "fhlbc": "Fhlbc"
+    "fhlbc": "Fhlbc",
+    "highmarkhealth": "Highmarkhealth",
+    "nyp": "Nyp",
+    "entrust": "Entrust"
   },
   "greenhouse": {
     "ctccampusboard": "Ctccampusboard",
@@ -714,7 +719,15 @@
     "solutions": "Solutions",
     "signifyd95": "Signifyd95",
     "atoms": "Atoms",
-    "foundenergy": "Foundenergy"
+    "foundenergy": "Foundenergy",
+    "sigmacomputing": "Sigmacomputing",
+    "courierhealth": "Courierhealth",
+    "purestorage": "Purestorage",
+    "memx": "Memx",
+    "machindustries": "Machindustries",
+    "engineersgate": "Engineersgate",
+    "asteraearlycareer2027": "Asteraearlycareer2027",
+    "iex-interns": "Iex Interns"
   },
   "lever": {
     "palantir": "Palantir",
