@@ -6,11 +6,16 @@ name: Job Scraper Watchdog
 # scraper.yml 的 run（不管成功失敗，只要有 run 代表排程真的觸發了），就手動
 # 補一次 workflow_dispatch。
 #
-# 故意排在非整點、且晚主排程設定值（11:30 UTC）好幾小時，給主排程的觸發延遲
-# 跟執行時間（最長 120 分鐘）足夠的緩衝，不會把正常延遲的 run 誤判成沒觸發。
+# 2026-10-12：原本排 19:45 UTC（=12:45pm PDT），但觀察到 watchdog 自己的
+# schedule 觸發也會延遲 3~4 小時（實際落在 22:54~23:56 UTC），早就超過目標
+# 「西岸 9am 前」。改成提前排在 11:20 UTC，就算疊加上觀察到的延遲（watchdog
+# 本身 3~4 小時、近期主排程甚至到 5~6 小時），大多數情況下實際觸發仍會落在
+# 9am PDT（=16:00 UTC）前後。注意：GitHub schedule 的延遲本身會隨時間飄移、
+# 不受我們控制，這個時間只是盡量貼近，不是保證；真正要保證準時只能改用外部
+# cron 服務直接呼叫 API 觸發，不受 GitHub 排程佇列延遲影響。
 on:
   schedule:
-    - cron: "45 19 * * *"
+    - cron: "20 11 * * *"
   workflow_dispatch: {}
 
 permissions:
