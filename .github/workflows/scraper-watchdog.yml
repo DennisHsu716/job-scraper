@@ -18,8 +18,12 @@ on:
     - cron: "20 11 * * *"
   workflow_dispatch: {}
 
+# 2026-10-13：`gh workflow run` 內部要查 repo 的 default branch（GraphQL
+# repository.defaultBranchRef），只給 actions:write 的話其他權限全部預設變
+# none，這個查詢會被擋掉，backfill 直接失敗。要補上 contents:read。
 permissions:
   actions: write
+  contents: read
 
 jobs:
   check-and-backfill:
