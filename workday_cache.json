@@ -4898,8 +4898,7 @@
     "site": "fmc"
   },
   "fmr": {
-    "version": "wd1",
-    "site": "fidelitycareers"
+    "failed_at": 1792432298.4708729
   },
   "fnbcorp": {
     "failed_at": 1792431460.7385697
@@ -6051,8 +6050,7 @@
     "site": "hiscox_external_site"
   },
   "hitachi": {
-    "version": "wd1",
-    "site": "hitachi"
+    "failed_at": 1792432316.3003569
   },
   "hitt": {
     "version": "wd1",
@@ -7840,7 +7838,7 @@
   },
   "mastercard": {
     "version": "wd1",
-    "site": "campus"
+    "site": "CorporateCareers"
   },
   "material": {
     "version": "wd1",
@@ -11941,8 +11939,7 @@
     "site": "steminc"
   },
   "sterlingmets": {
-    "version": "wd5",
-    "site": "mets"
+    "failed_at": 1792432422.8806093
   },
   "sterling": {
     "version": "wd5",
