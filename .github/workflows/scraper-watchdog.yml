@@ -28,25 +28,42 @@ permissions:
 jobs:
   check-and-backfill:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
+      # 2026-10-15：watchdog cron（11:20 UTC）跟主排程 cron（11:30 UTC）只差
+      # 10 分鐘，但兩邊實際觸發的延遲幅度幾乎一樣（都快 4 小時），導致連續兩
+      # 天兩邊「實際觸發時間」只差幾十秒。watchdog 查到的當下主排程那次還沒
+      # 真的落地，誤判成沒觸發就補了一次，等幾秒後主排程自己也觸發，變成同一
+      # 天跑兩次。這裡查到 0 次先不急著補，睡 10 分鐘讓「主排程其實已經在佇列
+      # 裡、只是還沒反映出來」的情況有機會自己浮現，再查一次確認還是 0 次才
+      # 真的觸發。
       - name: Check whether today's scraper run fired
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           today=$(date -u +%Y-%m-%d)
+
+          count_runs_today() {
+            gh run list -R "${{ github.repository }}" \
+              --workflow=scraper.yml \
+              --limit 20 \
+              --json createdAt \
+              --jq "[.[] | select(.createdAt | startswith(\"$today\"))] | length"
+          }
+
           echo "Checking for scraper.yml runs created on $today (UTC)..."
-
-          runs_today=$(gh run list -R "${{ github.repository }}" \
-            --workflow=scraper.yml \
-            --limit 20 \
-            --json createdAt \
-            --jq "[.[] | select(.createdAt | startswith(\"$today\"))] | length")
-
+          runs_today=$(count_runs_today)
           echo "Runs found today: $runs_today"
 
           if [ "$runs_today" -eq 0 ]; then
-            echo "No run today — GitHub's schedule trigger didn't fire. Backfilling now."
+            echo "No run yet — could be a genuine miss, or the main schedule is about to land. Waiting 10 minutes before confirming..."
+            sleep 600
+            runs_today=$(count_runs_today)
+            echo "Runs found today after waiting: $runs_today"
+          fi
+
+          if [ "$runs_today" -eq 0 ]; then
+            echo "Still no run today — GitHub's schedule trigger didn't fire. Backfilling now."
             gh workflow run scraper.yml -R "${{ github.repository }}"
           else
             echo "Schedule already fired today, nothing to do."
