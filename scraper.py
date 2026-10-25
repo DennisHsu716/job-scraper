@@ -3,6 +3,8 @@ scraper.py — 主執行入口
 用法: python3 scraper.py
 """
 
+from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
+
 from config import MAX_JOBS_PER_RUN, GRADE_TO_POSSIBILITY
 from scrapers import (
     scrape_github_lists,
@@ -40,6 +42,31 @@ def _normalize_title(title: str) -> str:
     return title.lower().strip()
 
 
+# 聚合器/GitHub 清單常常在轉貼別人的職缺連結時，自己加一段 utm_source=.../
+# ref=... 這種純追蹤用的 query string（例如同一個 Greenhouse 職缺，直接來源
+# 抓到的是乾淨網址，GitHub 清單轉貼的版本卻帶著 ?utm_source=github-vansh-ouckah）。
+# 2026-10 實測發現 Scale AI 的同一個職缺因為這樣被當成兩筆不同網址寫進
+# Notion 兩次：deduplicate() 的網址去重、跟「是不是已經在 Notion 裡」的比對
+# 都是純字串比對，比對不出「這其實是同一個職缺」。這份清單只放「確定是純
+# 追蹤、不影響職缺本身是哪一筆」的參數名——像 Indeed 的 jk=、Stripe 這類
+# 把 job id 直接放在 query string 裡的 gh_jid= 絕對不能加進來，加了會讓
+# 不同職缺被誤判成同一筆。
+_TRACKING_PARAMS = {"utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "ref"}
+
+
+def _strip_tracking_params(url: str) -> str:
+    """拿掉網址裡純追蹤用的 query 參數，讓同一個職缺不會因為來源不同、
+    帶著不同的追蹤參數而被當成不同網址，見上面 _TRACKING_PARAMS 的說明。"""
+    if not url:
+        return url
+    parts = urlsplit(url)
+    if not parts.query:
+        return url
+    kept = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True) if k not in _TRACKING_PARAMS]
+    new_query = urlencode(kept)
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, new_query, parts.fragment))
+
+
 # 聚合器來源：這些平台會把「別的公司自己的 ATS 上」的職缺重新索引一份，
 # 網址是聚合器自己站內的深連結（Simplify 是 jobId 深連結、Indeed 是
 # jk= 追蹤 ID），跟原始 ATS 的網址完全不同，純網址去重抓不到。2026-09
@@ -71,13 +98,14 @@ def deduplicate(jobs: list[dict]) -> list[dict]:
 
     unique = []
     for job in jobs:
-        url = job.get("url", "")
+        url = _strip_tracking_params(job.get("url", ""))
         if not url or url in seen_urls:
             continue
         if job.get("_source") in _AGGREGATOR_SOURCES:
             key = (_normalize_company(job.get("company", "")), _normalize_title(job.get("title", "")))
             if key in direct_source_keys:
                 continue
+        job["url"] = url  # 寫回去乾淨版網址，後面「是否已存在 Notion」的比對、寫入 Notion 都用這份
         seen_urls.add(url)
         unique.append(job)
     return unique
@@ -126,7 +154,10 @@ def run():
 
     # 3. 抓 Notion 已存在的 URL
     print("📂 檢查 Notion 已存在職缺...")
-    existing_urls = get_existing_urls()
+    # 現有存進 Notion 的舊資料裡有些是帶著追蹤參數的網址（修這個 bug之前寫
+    # 進去的），這裡也要正規化成一樣的乾淨版，不然新抓到的乾淨網址對不到
+    # 舊的帶參數網址，還是會被當成新職缺重複寫一次。
+    existing_urls = {_strip_tracking_params(u) for u in get_existing_urls()}
     print(f"  已存在 {len(existing_urls)} 筆")
 
     # 4. 先評分所有候選
