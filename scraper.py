@@ -51,20 +51,36 @@ def _normalize_title(title: str) -> str:
 # 追蹤、不影響職缺本身是哪一筆」的參數名——像 Indeed 的 jk=、Stripe 這類
 # 把 job id 直接放在 query string 裡的 gh_jid= 絕對不能加進來，加了會讓
 # 不同職缺被誤判成同一筆。
-_TRACKING_PARAMS = {"utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "ref"}
+_TRACKING_PARAMS = {"utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "ref", "embed"}
+
+# Ashby 的職缺頁除了上面那種純 query string 追蹤參數，另外還有一種「直接
+# 申請」深連結，網址是同一個職缺頁後面多加一段路徑，跟原本的職缺頁是同一筆
+# （例如 .../skydio/{uuid} 跟 .../skydio/{uuid}/application 是同一個職缺）。
+# 2026-10 實測發現這種漏網之魚躲過了純 query string 的清理，繼續用路徑比對
+# 會抓到的其他 ATS（如果以後發現類似情況）再加進這份清單，不要用更寬鬆的
+# 規則（例如整段 path 砍到只剩第一段），那樣對 Greenhouse/Lever 這種
+# 「公司/job-id」就只有兩段路徑的網址會直接砍掉 job id，誤判成同一家公司
+# 底下所有職缺都是同一筆。
+_STRIPPABLE_PATH_SUFFIXES = {"jobs.ashbyhq.com": ("/application",)}
 
 
 def _strip_tracking_params(url: str) -> str:
-    """拿掉網址裡純追蹤用的 query 參數，讓同一個職缺不會因為來源不同、
-    帶著不同的追蹤參數而被當成不同網址，見上面 _TRACKING_PARAMS 的說明。"""
+    """拿掉網址裡純追蹤用的 query 參數／已知的「直接申請」路徑後綴，讓同一個
+    職缺不會因為來源不同、帶著不同的追蹤參數或深連結路徑而被當成不同網址，
+    見上面 _TRACKING_PARAMS／_STRIPPABLE_PATH_SUFFIXES 的說明。"""
     if not url:
         return url
     parts = urlsplit(url)
+    path = parts.path
+    for suffix in _STRIPPABLE_PATH_SUFFIXES.get(parts.netloc, ()):
+        if path.endswith(suffix):
+            path = path[: -len(suffix)]
+            break
     if not parts.query:
-        return url
+        return urlunsplit((parts.scheme, parts.netloc, path, "", parts.fragment)) if path != parts.path else url
     kept = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True) if k not in _TRACKING_PARAMS]
     new_query = urlencode(kept)
-    return urlunsplit((parts.scheme, parts.netloc, parts.path, new_query, parts.fragment))
+    return urlunsplit((parts.scheme, parts.netloc, path, new_query, parts.fragment))
 
 
 # 聚合器來源：這些平台會把「別的公司自己的 ATS 上」的職缺重新索引一份，
