@@ -2,6 +2,7 @@
 notion_writer.py — 寫入 Notion Job Applications 或 Big Tech Watchlist
 """
 
+import time
 import requests
 from datetime import date
 from config import NOTION_TOKEN, NOTION_DB_JOBS, NOTION_DB_BIGTECH, BIG_TECH_COMPANIES
@@ -11,6 +12,32 @@ HEADERS = {
     "Content-Type": "application/json",
     "Notion-Version": "2022-06-28",
 }
+
+# 2026-10-26 實測：一次執行要寫幾百筆（當天 322 成功 + 56 失敗），迴圈裡完全
+# 沒有節流，一口氣打過去很容易撞到 Notion API 的 rate limit（官方建議平均
+# 每秒不超過 3 次請求）。write_job() 原本撞到任何非 200 狀態碼就直接回傳
+# False、整筆職缺的資料就這樣丟了，不像 scorer.py 呼叫 Gemini 或 CI 的
+# git push 那樣有重試機制。這裡補上同樣的作法：429/5xx 這種大概率是暫時性
+# 的狀況才重試，其他狀態碼（例如 400 格式錯誤）重試也沒用，直接放棄。
+_MAX_RETRIES = 4
+_RETRY_BACKOFF_SECONDS = (1, 2, 4, 8)
+
+
+def _post_with_retry(url: str, payload: dict):
+    """POST 到 Notion API，429／5xx 這種暫時性錯誤就重試，其他狀態碼直接
+    回傳（重試也沒用）。回傳最後一次的 response。"""
+    resp = None
+    for attempt in range(_MAX_RETRIES):
+        resp = requests.post(url, headers=HEADERS, json=payload)
+        if resp.status_code == 200:
+            return resp
+        if resp.status_code != 429 and resp.status_code < 500:
+            return resp
+        if attempt < _MAX_RETRIES - 1:
+            retry_after = resp.headers.get("Retry-After")
+            delay = float(retry_after) if retry_after else _RETRY_BACKOFF_SECONDS[attempt]
+            time.sleep(delay)
+    return resp
 
 
 def is_big_tech(company: str) -> bool:
@@ -113,11 +140,7 @@ def write_job(
         "properties": properties,
     }
 
-    resp = requests.post(
-        "https://api.notion.com/v1/pages",
-        headers=HEADERS,
-        json=payload,
-    )
+    resp = _post_with_retry("https://api.notion.com/v1/pages", payload)
     return resp.status_code == 200
 
 
@@ -153,11 +176,7 @@ def log_applied_job(
         "properties": properties,
     }
 
-    resp = requests.post(
-        "https://api.notion.com/v1/pages",
-        headers=HEADERS,
-        json=payload,
-    )
+    resp = _post_with_retry("https://api.notion.com/v1/pages", payload)
     return resp.status_code == 200
 
 
