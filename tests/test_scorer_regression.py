@@ -165,3 +165,24 @@ def test_workday_locale_code_not_mistaken_for_us_signal():
     # 網址裡真正的美國州名縮寫（不是語系代碼）還是要認得出來
     us_url = "https://foo.wd1.myworkdayjobs.com/en-US/site/job/Austin-TX/Some-Job_R1"
     assert scorer.is_us_based("Software Engineer Intern", "", "", us_url) is True
+
+
+# ─── is_allowed_cycle() 被 JD 裡跟週期無關的日期戳記誤判 ────────────────────
+# 2026-10：Workday／Oracle HCM 的 detail API 回傳的 JD 全文常常帶著
+# "Date Posted: 2026-10-27" 這種跟職缺實際招募週期完全無關的日期戳記。
+# 原本的判斷邏輯把單獨出現的年份數字（"2026"）也當成「這份 JD 有提到特定
+# 週期」的觸發條件，但 JD 正文其實完全沒提到任何季節＋年份組合，導致
+# RTX 一筆真正的 Summer 2027 職缺（年份只出現在網址 slug，JD 全文裡沒有）
+# 被誤判成 wrong_cycle 排除掉。改成只有「季節」詞出現時才需要比對
+# ALLOWED_CYCLES，單獨的年份數字不算。
+
+def test_unrelated_date_stamp_in_jd_does_not_trigger_wrong_cycle():
+    description = (
+        "Date Posted: 2026-10-27  Country: United States of America  "
+        "We are seeking a Software Engineering Intern to join our team."
+    )
+    assert scorer.is_allowed_cycle("Software Engineer Intern", description) is True
+
+
+def test_explicit_disallowed_cycle_with_season_word_still_excluded():
+    assert scorer.is_allowed_cycle("Software Engineer Intern", "This role is for Summer 2026.") is False

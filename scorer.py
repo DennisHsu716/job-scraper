@@ -540,6 +540,9 @@ def is_intern(title: str, description: str = "") -> bool:
     return True
 
 
+_BARE_CYCLE_WORD = re.compile(r"\b(summer|spring|fall|autumn|winter)\b")
+
+
 def is_allowed_cycle(title: str, description: str = "") -> bool:
     """判斷週期是否在允許範圍內"""
     text = (title + " " + description).lower()
@@ -548,9 +551,16 @@ def is_allowed_cycle(title: str, description: str = "") -> bool:
     if "fall 2026" in text or "autumn 2026" in text:
         return False
 
-    # 如果完全沒提到特定週期，預設允許（rolling 職缺）
-    cycle_mentions = ["summer", "spring", "fall", "winter", "2026", "2027", "2028"]
-    if not any(c in text for c in cycle_mentions):
+    # 如果完全沒提到特定週期，預設允許（rolling 職缺）。注意：這裡只能用
+    # 「季節」詞當觸發條件，不能把單獨出現的年份數字（"2026"／"2027"／
+    # "2028"）也算進去——2026-10 實測發現 Workday／Oracle HCM 的 detail API
+    # 回傳的 JD 全文常常帶著 "Date Posted: 2026-10-27" 這種跟職缺週期完全
+    # 無關的日期戳記，裡面的 "2026" 被誤判成「這份 JD 有提到週期」，但 JD
+    # 正文其實完全沒提到任何季節＋年份組合（RTX 的 Summer 2027 職缺就是這樣
+    # 被誤判成 wrong_cycle 排除掉，年份只出現在網址 slug，JD 全文裡沒有）。
+    # 單獨的年份數字不構成「提到了某個週期」，只有「季節」詞出現時才需要
+    # 進一步比對 ALLOWED_CYCLES。
+    if not _BARE_CYCLE_WORD.search(text):
         return True
 
     return any(cycle in text for cycle in ALLOWED_CYCLES)
