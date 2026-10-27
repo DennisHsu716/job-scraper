@@ -46,7 +46,18 @@ def is_big_tech(company: str) -> bool:
 
 
 def get_existing_urls() -> set:
-    """從 Notion 抓出已存在的 Job URL，避免重複寫入（Job Applications + Big Tech Watchlist 都要完整分頁抓完）"""
+    """從 Notion 抓出已存在的 Job URL，避免重複寫入（Job Applications + Big Tech Watchlist 都要完整分頁抓完）。
+
+    2026-10 實測發現：9000+ 筆資料要分頁抓完需要 90+ 次連續請求，中途只要
+    有一次打到 429／5xx 這種暫時性錯誤（舊版沒有重試，直接把錯誤回應當成
+    正常回應處理），data.get("results", []) 跟 data.get("has_more", False)
+    都會安全地回傳空值／False，整個分頁迴圈就在還沒抓完的情況下提早結束——
+    不會噴錯，只是悄悄回傳一份不完整的「已存在網址」集合。後果比寫入階段的
+    單筆失敗嚴重得多：當天幾乎每一筆新職缺都會被誤判成「不存在」，全部
+    重複寫入一次（實測一天發生 97 筆一字不差的重複）。這裡改成跟 write_job()
+    一樣的重試邏輯，而且如果重試完還是失敗，直接噴例外讓整次執行失敗，
+    不要把不完整的結果當正常結果用——執行失敗、什麼都沒寫，也好過悄悄
+    寫入幾百筆重複資料。"""
     existing = set()
 
     for db_id in (NOTION_DB_JOBS, NOTION_DB_BIGTECH):
@@ -58,7 +69,12 @@ def get_existing_urls() -> set:
             payload = {"page_size": 100}
             if cursor:
                 payload["start_cursor"] = cursor
-            resp = requests.post(url, headers=HEADERS, json=payload)
+            resp = _post_with_retry(url, payload)
+            if resp.status_code != 200:
+                raise RuntimeError(
+                    f"get_existing_urls() 查詢 {db_id} 失敗（重試後仍是 {resp.status_code}），"
+                    f"拒絕用不完整的結果繼續，避免大量重複寫入：{resp.text[:300]}"
+                )
             data = resp.json()
 
             for result in data.get("results", []):
