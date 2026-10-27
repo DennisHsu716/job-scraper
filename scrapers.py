@@ -631,10 +631,38 @@ def _try_workday_combo(subdomain: str, version: str, site: str, company_name: st
                     "title": title, "company": company_name, "url": job_url,
                     "description": "", "location": location,
                     "posted_text": posted_text,
+                    # 搜尋 API 不會回傳 JD 全文，這裡先把拿全文要打的 detail
+                    # endpoint 記下來，不在這裡就先抓——Workday 這個來源量太
+                    # 大（單次執行常常有上千筆候選），對每一筆都多打一次
+                    # request 太貴。改成呼叫端（scraper.py）在這筆已經通過
+                    # 標題/週期/地區這些不需要 JD 全文的篩選之後，才用
+                    # fetch_workday_description() 懶載入抓這筆的全文，見
+                    # scraper.py 裡的說明。
+                    "_wd_detail_url": f"https://{subdomain}.{version}.myworkdayjobs.com/wday/cxs/{subdomain}/{site}{external_path}" if external_path else "",
                 })
         return jobs, True
     except Exception:
         return [], False
+
+
+def fetch_workday_description(detail_url: str, timeout: float = 8) -> str:
+    """職缺搜尋 API 不含 JD 全文，這裡另外打 detail endpoint 抓完整描述。
+    2026-10 實測發現：description 永遠是空字串，導致簽證聲明/學歷限定/
+    關鍵字黑名單這些靠 JD 全文判斷的篩選對 Workday 職缺完全沒作用過（搜尋
+    API 的回應裡本來就沒有這個欄位，不是漏抓）。失敗就回傳空字串，呼叫端
+    退回「這筆職缺沒有 JD 全文」的既有 fallback 行為，不讓整次執行因為
+    單一筆 Workday detail 抓取失敗而壞掉。"""
+    if not detail_url:
+        return ""
+    try:
+        resp = requests.get(detail_url, headers=HEADERS_BROWSER, timeout=timeout)
+        if resp.status_code != 200:
+            return ""
+        data = resp.json()
+        raw = data.get("jobPostingInfo", {}).get("jobDescription", "") or ""
+        return _clean_html(raw)
+    except Exception:
+        return ""
 
 
 def _search_workday_combos(subdomain: str, company_name: str, combos: list[tuple[str, str]], max_workers: int = 8):

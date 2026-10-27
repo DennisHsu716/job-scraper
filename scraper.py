@@ -22,8 +22,9 @@ from scrapers import (
     scrape_simplify,
     scrape_jobspy,
     discover_slugs_from_workatastartup,
+    fetch_workday_description,
 )
-from scorer import should_include, grade_fit, cycle_rank
+from scorer import should_include, is_intern, is_allowed_cycle, is_us_based, grade_fit, cycle_rank
 from notion_writer import get_existing_urls, write_job, build_why_it_fits, build_posted_note, is_big_tech
 
 
@@ -53,15 +54,18 @@ def _normalize_title(title: str) -> str:
 # 不同職缺被誤判成同一筆。
 _TRACKING_PARAMS = {"utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "ref", "embed"}
 
-# Ashby 的職缺頁除了上面那種純 query string 追蹤參數，另外還有一種「直接
-# 申請」深連結，網址是同一個職缺頁後面多加一段路徑，跟原本的職缺頁是同一筆
-# （例如 .../skydio/{uuid} 跟 .../skydio/{uuid}/application 是同一個職缺）。
-# 2026-10 實測發現這種漏網之魚躲過了純 query string 的清理，繼續用路徑比對
-# 會抓到的其他 ATS（如果以後發現類似情況）再加進這份清單，不要用更寬鬆的
-# 規則（例如整段 path 砍到只剩第一段），那樣對 Greenhouse/Lever 這種
-# 「公司/job-id」就只有兩段路徑的網址會直接砍掉 job id，誤判成同一家公司
-# 底下所有職缺都是同一筆。
-_STRIPPABLE_PATH_SUFFIXES = {"jobs.ashbyhq.com": ("/application",)}
+# Ashby／Lever 的職缺頁除了上面那種純 query string 追蹤參數，另外還有一種
+# 「直接申請」深連結，網址是同一個職缺頁後面多加一段路徑，跟原本的職缺頁是
+# 同一筆（例如 .../skydio/{uuid} 跟 .../skydio/{uuid}/application 是同一個
+# 職缺；Lever 則是 .../{uuid} 跟 .../{uuid}/apply）。2026-10 實測發現這種
+# 漏網之魚躲過了純 query string 的清理，繼續用路徑比對會抓到的其他 ATS
+# （如果以後發現類似情況）再加進這份清單，不要用更寬鬆的規則（例如整段
+# path 砍到只剩第一段），那樣對 Greenhouse/Lever 這種「公司/job-id」就只有
+# 兩段路徑的網址會直接砍掉 job id，誤判成同一家公司底下所有職缺都是同一筆。
+_STRIPPABLE_PATH_SUFFIXES = {
+    "jobs.ashbyhq.com": ("/application",),
+    "jobs.lever.co": ("/apply",),
+}
 
 
 def _strip_tracking_params(url: str) -> str:
@@ -208,6 +212,17 @@ def run():
         if url in existing_urls:
             stats["skipped_existing"] += 1
             continue
+
+        # Workday 的搜尋 API 不含 JD 全文（description 永遠是空字串），導致
+        # 簽證聲明/學歷限定/關鍵字黑名單這些靠 JD 全文判斷的篩選對 Workday
+        # 職缺從來沒真的生效過（2026-10 實測發現，見 fetch_workday_description()
+        # 的說明）。這裡先用不需要 JD 全文的三項（標題/週期/地區）篩過一輪，
+        # 只有這三項都過了才去額外打一次 request 抓 JD 全文——Workday 候選量
+        # 太大，對每一筆都抓全文太貴，but 已經被這三項擋掉的職缺本來就不會
+        # 收錄，不需要全文。
+        if not description and job.get("_wd_detail_url") and is_intern(title, description) \
+                and is_allowed_cycle(title, description) and is_us_based(title, description, location, url):
+            description = fetch_workday_description(job["_wd_detail_url"])
 
         # 評分（location 有的話會拿去檢查是不是美國職缺；url 也會一起檢查，
         # 因為 Workday 多地點職缺常常 location 欄位只顯示「2 Locations」，
