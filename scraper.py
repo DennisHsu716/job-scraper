@@ -5,6 +5,8 @@ scraper.py — 主執行入口
 
 from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
 
+import requests
+
 from config import MAX_JOBS_PER_RUN, GRADE_TO_POSSIBILITY
 from scrapers import (
     scrape_github_lists,
@@ -87,6 +89,30 @@ def _strip_tracking_params(url: str) -> str:
     return urlunsplit((parts.scheme, parts.netloc, path, new_query, parts.fragment))
 
 
+# 2026-10 實測發現：有些 GitHub 清單自己做了短網址服務（例如 go.vansh.nyc），
+# 網址本身完全看不出目的地是哪個職缺，跟直接來源抓到的同一個職缺網址（例如
+# Ashby 的 jobs.ashbyhq.com/...）完全是不同字串，連公司名稱寫法都可能不一樣
+# （"Rivian" vs "Rivian and Volkswagen Group Technologies"），純網址比對、
+# (公司,標題) 比對都抓不到是同一筆。只對已知的短網址服務網域解開 redirect，
+# 不對所有網址都做（太貴），失敗就用原網址，不讓整次執行卡住。
+_SHORT_LINK_DOMAINS = {"go.vansh.nyc"}
+
+
+def _resolve_short_link(url: str) -> str:
+    if not url:
+        return url
+    parts = urlsplit(url)
+    if parts.netloc not in _SHORT_LINK_DOMAINS:
+        return url
+    try:
+        resp = requests.head(url, allow_redirects=True, timeout=5)
+        if resp.url and resp.status_code < 400:
+            return resp.url
+    except requests.RequestException:
+        pass
+    return url
+
+
 # 聚合器來源：這些平台會把「別的公司自己的 ATS 上」的職缺重新索引一份，
 # 網址是聚合器自己站內的深連結（Simplify 是 jobId 深連結、Indeed 是
 # jk= 追蹤 ID），跟原始 ATS 的網址完全不同，純網址去重抓不到。2026-09
@@ -118,7 +144,7 @@ def deduplicate(jobs: list[dict]) -> list[dict]:
 
     unique = []
     for job in jobs:
-        url = _strip_tracking_params(job.get("url", ""))
+        url = _strip_tracking_params(_resolve_short_link(job.get("url", "")))
         if not url or url in seen_urls:
             continue
         if job.get("_source") in _AGGREGATOR_SOURCES:
