@@ -665,6 +665,70 @@ def fetch_workday_description(detail_url: str, timeout: float = 8) -> str:
         return ""
 
 
+_SMARTRECRUITERS_URL_RE = re.compile(r"^https://jobs\.smartrecruiters\.com/([^/]+)/([^/?]+)")
+
+
+def fetch_smartrecruiters_description(job_url: str, timeout: float = 8) -> str:
+    """跟 fetch_workday_description() 一樣的問題：scrape_smartrecruiters() 的
+    搜尋 API 回應裡沒有 JD 全文（description 永遠是空字串），簽證聲明/學歷
+    限定這些篩選對 SmartRecruiters 職缺從來沒真的生效過。這裡另外打一次
+    posting detail endpoint 抓完整描述。"""
+    m = _SMARTRECRUITERS_URL_RE.match(job_url)
+    if not m:
+        return ""
+    identifier, job_id = m.groups()
+    try:
+        resp = requests.get(
+            f"https://api.smartrecruiters.com/v1/companies/{identifier}/postings/{job_id}",
+            headers=HEADERS_BROWSER, timeout=timeout,
+        )
+        if resp.status_code != 200:
+            return ""
+        sections = resp.json().get("jobAd", {}).get("sections", {}) or {}
+        parts = [v.get("text", "") for v in sections.values() if isinstance(v, dict)]
+        return _clean_html(" ".join(parts))
+    except Exception:
+        return ""
+
+
+_ORACLE_HCM_URL_RE = re.compile(
+    r"^https://([^/]+)/hcmUI/CandidateExperience/en/sites/([^/]+)/job/([^/?]+)"
+)
+
+
+def fetch_oracle_hcm_description(job_url: str, timeout: float = 8) -> str:
+    """跟 fetch_workday_description() 一樣的問題：scrape_oracle_hcm() 的搜尋
+    API 回應裡 ExternalQualificationsStr/ExternalResponsibilitiesStr 這些欄位
+    雖然存在，但實測對 intern 職缺一律是空的，JD 全文要另外打
+    recruitingCEJobRequisitionDetails 這個 detail endpoint 才抓得到。"""
+    m = _ORACLE_HCM_URL_RE.match(job_url)
+    if not m:
+        return ""
+    host, site, job_id = m.groups()
+    try:
+        resp = requests.get(
+            f"https://{host}/hcmRestApi/resources/latest/recruitingCEJobRequisitionDetails"
+            f"?onlyData=true&finder=ById;Id={job_id},siteNumber={site}",
+            headers={**HEADERS_BROWSER, "Accept": "application/json"}, timeout=timeout,
+        )
+        if resp.status_code != 200:
+            return ""
+        items = resp.json().get("items", [])
+        if not items:
+            return ""
+        item = items[0]
+        parts = [
+            item.get("ExternalDescriptionStr") or "",
+            item.get("CorporateDescriptionStr") or "",
+            item.get("OrganizationDescriptionStr") or "",
+            item.get("ExternalQualificationsStr") or "",
+            item.get("ExternalResponsibilitiesStr") or "",
+        ]
+        return _clean_html(" ".join(parts))
+    except Exception:
+        return ""
+
+
 def _search_workday_combos(subdomain: str, company_name: str, combos: list[tuple[str, str]], max_workers: int = 8):
     """
     平行嘗試一批 (version, site) 組合。

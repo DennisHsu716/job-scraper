@@ -5,7 +5,10 @@ Tier 1 迴歸測試 — scraper.py
 確保修過的去重 bug 不會被之後的改動悄悄改回去。
 """
 
+from unittest.mock import MagicMock, patch
+
 import scraper
+import scrapers
 
 
 # ─── Workday 同一個職缺被掛在不同 career site 別名底下 ─────────────────────
@@ -56,3 +59,52 @@ def test_short_link_resolved_even_when_destination_blocks_head_request(monkeypat
     monkeypatch.setattr(scraper.requests, "head", lambda *a, **kw: FakeResp())
     resolved = scraper._resolve_short_link("https://go.vansh.nyc/4C?s=y")
     assert resolved == "https://www.oldmissioncapital.com/careers/?gh_jid=7796180003"
+
+
+# ─── SmartRecruiters／Oracle HCM 搜尋 API 不含 JD 全文 ─────────────────────
+# 2026-10：跟 Workday 同一種問題（見 scrapers.fetch_workday_description()）。
+# scrape_smartrecruiters()／scrape_oracle_hcm() 的搜尋 API 回應裡 description
+# 永遠是空字串，導致簽證聲明/學歷限定/關鍵字黑名單這些篩選對這兩個來源的
+# 職缺從來沒真的生效過。加了對應的 detail-fetch 函式，從職缺網址本身就能
+# 解析出打 detail endpoint 需要的參數，不用額外存欄位。
+
+def test_fetch_smartrecruiters_description_parses_url_and_joins_sections():
+    fake_resp = MagicMock()
+    fake_resp.status_code = 200
+    fake_resp.json.return_value = {
+        "jobAd": {
+            "sections": {
+                "jobDescription": {"text": "<p>Build things.</p>"},
+                "qualifications": {"text": "<p>CS degree.</p>"},
+            }
+        }
+    }
+    with patch.object(scrapers.requests, "get", return_value=fake_resp) as mock_get:
+        desc = scrapers.fetch_smartrecruiters_description(
+            "https://jobs.smartrecruiters.com/ServiceNow/744000158124415"
+        )
+    assert "Build things." in desc
+    assert "CS degree." in desc
+    called_url = mock_get.call_args[0][0]
+    assert called_url == "https://api.smartrecruiters.com/v1/companies/ServiceNow/postings/744000158124415"
+
+
+def test_fetch_oracle_hcm_description_parses_url_and_joins_fields():
+    fake_resp = MagicMock()
+    fake_resp.status_code = 200
+    fake_resp.json.return_value = {
+        "items": [{
+            "ExternalDescriptionStr": "Change the world.",
+            "ExternalQualificationsStr": "Bachelor's degree required.",
+        }]
+    }
+    with patch.object(scrapers.requests, "get", return_value=fake_resp) as mock_get:
+        desc = scrapers.fetch_oracle_hcm_description(
+            "https://edbz.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX/job/25018736"
+        )
+    assert "Change the world." in desc
+    assert "Bachelor's degree required." in desc
+    called_url = mock_get.call_args[0][0]
+    assert "edbz.fa.us2.oraclecloud.com" in called_url
+    assert "Id=25018736" in called_url
+    assert "siteNumber=CX" in called_url

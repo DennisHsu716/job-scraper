@@ -26,6 +26,8 @@ from scrapers import (
     scrape_jobspy,
     discover_slugs_from_workatastartup,
     fetch_workday_description,
+    fetch_smartrecruiters_description,
+    fetch_oracle_hcm_description,
 )
 from scorer import should_include, is_intern, is_allowed_cycle, is_us_based, grade_fit, cycle_rank
 from notion_writer import get_existing_urls, write_job, build_why_it_fits, build_posted_note, is_big_tech
@@ -284,16 +286,22 @@ def run():
             stats["skipped_existing"] += 1
             continue
 
-        # Workday 的搜尋 API 不含 JD 全文（description 永遠是空字串），導致
-        # 簽證聲明/學歷限定/關鍵字黑名單這些靠 JD 全文判斷的篩選對 Workday
-        # 職缺從來沒真的生效過（2026-10 實測發現，見 fetch_workday_description()
-        # 的說明）。這裡先用不需要 JD 全文的三項（標題/週期/地區）篩過一輪，
-        # 只有這三項都過了才去額外打一次 request 抓 JD 全文——Workday 候選量
-        # 太大，對每一筆都抓全文太貴，but 已經被這三項擋掉的職缺本來就不會
-        # 收錄，不需要全文。
-        if not description and job.get("_wd_detail_url") and is_intern(title, description) \
-                and is_allowed_cycle(title, description) and is_us_based(title, description, location, url):
-            description = fetch_workday_description(job["_wd_detail_url"])
+        # Workday／SmartRecruiters／Oracle HCM 的搜尋 API 都不含 JD 全文
+        # （description 永遠是空字串），導致簽證聲明/學歷限定/關鍵字黑名單
+        # 這些靠 JD 全文判斷的篩選對這三個來源的職缺從來沒真的生效過（2026-10
+        # 實測發現，見 fetch_workday_description() 的說明；SmartRecruiters／
+        # Oracle HCM 是同一類問題，另外打 detail endpoint 才抓得到全文）。
+        # 這裡先用不需要 JD 全文的三項（標題/週期/地區）篩過一輪，只有這三項
+        # 都過了才去額外打一次 request 抓 JD 全文——候選量太大，對每一筆都
+        # 抓全文太貴，but 已經被這三項擋掉的職缺本來就不會收錄，不需要全文。
+        if not description and is_intern(title, description) and is_allowed_cycle(title, description) \
+                and is_us_based(title, description, location, url):
+            if job.get("_wd_detail_url"):
+                description = fetch_workday_description(job["_wd_detail_url"])
+            elif "jobs.smartrecruiters.com" in url:
+                description = fetch_smartrecruiters_description(url)
+            elif "/hcmUI/CandidateExperience/" in url:
+                description = fetch_oracle_hcm_description(url)
 
         # 評分（location 有的話會拿去檢查是不是美國職缺；url 也會一起檢查，
         # 因為 Workday 多地點職缺常常 location 欄位只顯示「2 Locations」，
