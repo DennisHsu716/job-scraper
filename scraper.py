@@ -3,6 +3,7 @@ scraper.py — 主執行入口
 用法: python3 scraper.py
 """
 
+import re
 from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
 
 import requests
@@ -106,11 +107,49 @@ def _resolve_short_link(url: str) -> str:
         return url
     try:
         resp = requests.head(url, allow_redirects=True, timeout=5)
-        if resp.url and resp.status_code < 400:
+        # 原本要求 status_code < 400 才採用解開的網址，但 2026-10 實測發現
+        # go.vansh.nyc 轉的某些目的地（像 Old Mission 的 Greenhouse 自訂網域）
+        # 對 HEAD request 的反爬蟲機制會回 403，即使 redirect chain 本身已經
+        # 正確走完、resp.url 已經是真正的職缺網址。只要 redirect 真的發生過
+        # （resp.url 跟原網址不一樣），目的地本身的狀態碼就不重要——我們只是
+        # 要那個網址字串，不是要它的內容。
+        if resp.url and resp.url != url:
             return resp.url
     except requests.RequestException:
         pass
     return url
+
+
+# 2026-10 實測發現：同一個 Workday 職缺常常被公司自己重複掛在不同的
+# career site 別名底下——locale 前綴（/en-US/）有沒有加、site slug 大小寫
+# 或名稱不同（Visa 底下 "Visa" vs "Visa_Early_Careers"、Cohesity 底下
+# "Cohesity_Careers" vs "en-US/cohesity_careers"、KLA 底下 "search" vs
+# "ur"），網址字面完全不同，純網址比對抓不到。但 Workday 的 requisition ID
+# （網址最後 _R12345 這段）在同一個 tenant 底下是唯一的，重複掛的版本常常
+# 只差在結尾多一個 "-1"（Workday 替代張貼版本號），所以用
+# (subdomain, 去掉結尾 repost 版本號的 reqid) 當 key 就能把這些別名收斂成
+# 同一筆。注意：reqid 本身常常就含有連字號（例如 Republic 的 "R-181783"），
+# 不能直接把整段「-數字」都當成 repost 版本號砍掉，那樣會把不同城市、reqid
+# 完全不同的真實職缺也誤判成同一筆（"R-181783" 跟 "R-181778" 都會被砍成
+# 只剩 "R"）。只砍結尾 1~2 位數字的 repost 版本號（實測看到的都是 "-1"／
+# "-2"），reqid 本身的數字段通常比這個長，不會被誤砍。
+_WORKDAY_URL_RE = re.compile(
+    r"^https://([^.]+)\.wd\d+\.myworkdayjobs\.com/"
+    r"(?:[a-z]{2}-[A-Z]{2}/)?[^/]+/job/[^/]+/.+?_([A-Za-z0-9-]+)$"
+)
+_WORKDAY_REPOST_SUFFIX = re.compile(r"-\d{1,2}$")
+
+
+def _dedup_key(url: str) -> str:
+    """把網址轉成去重比對用的 key（不是拿來寫入 Notion 的顯示網址，那個還是
+    用原本清理過的真實網址）。目前只有 Workday 需要特殊處理，見上面說明；
+    其他來源網址本身就是唯一識別，直接原樣當 key。"""
+    m = _WORKDAY_URL_RE.match(url)
+    if not m:
+        return url
+    subdomain, reqid = m.groups()
+    base_reqid = _WORKDAY_REPOST_SUFFIX.sub("", reqid)
+    return f"workday:{subdomain.lower()}:{base_reqid.lower()}"
 
 
 # 聚合器來源：這些平台會把「別的公司自己的 ATS 上」的職缺重新索引一份，
@@ -145,14 +184,17 @@ def deduplicate(jobs: list[dict]) -> list[dict]:
     unique = []
     for job in jobs:
         url = _strip_tracking_params(_resolve_short_link(job.get("url", "")))
-        if not url or url in seen_urls:
+        if not url:
+            continue
+        dkey = _dedup_key(url)
+        if dkey in seen_urls:
             continue
         if job.get("_source") in _AGGREGATOR_SOURCES:
             key = (_normalize_company(job.get("company", "")), _normalize_title(job.get("title", "")))
             if key in direct_source_keys:
                 continue
         job["url"] = url  # 寫回去乾淨版網址，後面「是否已存在 Notion」的比對、寫入 Notion 都用這份
-        seen_urls.add(url)
+        seen_urls.add(dkey)
         unique.append(job)
     return unique
 
@@ -202,9 +244,12 @@ def run():
     print("📂 檢查 Notion 已存在職缺...")
     # 現有存進 Notion 的舊資料裡有些是帶著追蹤參數的網址（修這個 bug之前寫
     # 進去的），這裡也要正規化成一樣的乾淨版，不然新抓到的乾淨網址對不到
-    # 舊的帶參數網址，還是會被當成新職缺重複寫一次。
-    existing_urls = {_strip_tracking_params(u) for u in get_existing_urls()}
-    print(f"  已存在 {len(existing_urls)} 筆")
+    # 舊的帶參數網址，還是會被當成新職缺重複寫一次。同樣道理，也要套一次
+    # _dedup_key() 做 Workday 別名收斂（見上面說明），不然同一個 requisition
+    # 今天用 site slug A 寫進 Notion，明天爬蟲抓到 site slug B 的版本還是會
+    # 被當成新職缺。
+    existing_keys = {_dedup_key(_strip_tracking_params(u)) for u in get_existing_urls()}
+    print(f"  已存在 {len(existing_keys)} 筆")
 
     # 4. 先評分所有候選
     print("\n🔢 評分中...")
@@ -235,7 +280,7 @@ def run():
         location = job.get("location", "")
 
         # 跳過已存在
-        if url in existing_urls:
+        if _dedup_key(url) in existing_keys:
             stats["skipped_existing"] += 1
             continue
 
