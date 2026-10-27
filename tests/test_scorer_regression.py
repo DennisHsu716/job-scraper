@@ -149,3 +149,19 @@ def test_grade_fit_malformed_response_does_not_disable_whole_run():
         grade, reason = scorer.grade_fit("SWE Intern", "Acme", "description")
     assert grade == ""
     assert scorer._fit_grading_disabled is False
+
+
+# ─── _has_us_signal() 誤判 Workday 網址裡的 /en-US/ 語系代碼 ────────────────
+# 2026-10：Workday 的職缺網址不管職缺實際在哪個國家，路徑裡一定有 /en-US/
+# 這段（網站介面語系代碼，不是職缺地點）。德國 Mercedes-Benz 的 Workday
+# 職缺（地點在 Ulm）因為網址裡的 "/en-US/" 被誤判成美國訊號而收錄進 Notion。
+
+def test_workday_locale_code_not_mistaken_for_us_signal():
+    url = (
+        "https://mercedesbenztechinnovation.wd3.myworkdayjobs.com/en-US/"
+        "mbti_jobportal/job/Ulm/Bachelorand-Nutzerfeedback_R0006987"
+    )
+    assert scorer.is_us_based("Bachelor Student User Feedback", "", "", url) is False
+    # 網址裡真正的美國州名縮寫（不是語系代碼）還是要認得出來
+    us_url = "https://foo.wd1.myworkdayjobs.com/en-US/site/job/Austin-TX/Some-Job_R1"
+    assert scorer.is_us_based("Software Engineer Intern", "", "", us_url) is True

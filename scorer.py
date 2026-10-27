@@ -608,12 +608,19 @@ _UNINFORMATIVE_LOCATION = re.compile(r"^\s*\d+\s*locations?\s*$", re.I)
 # 這次是「外國地名剛好包含美國州名」，不是「美國地名剛好包含外國關鍵字」）
 _MEXICO_BAJA_GUARD = re.compile(r"\bbaja california( sur)?\b", re.I)
 
+# Workday 的職缺網址不管職缺實際在哪個國家，路徑裡一定有 /en-US/ 這段（網站
+# 介面語系代碼，不是職缺地點）。2026-10 實測發現：德國 Mercedes-Benz 的
+# Workday 職缺（地點在 Ulm）因為網址裡的 "/en-US/" 被誤判成美國訊號而收錄。
+# 比對前先置換掉，跟上面 Baja California 的 guard 同一種手法。
+_LOCALE_CODE_GUARD = re.compile(r"\ben us\b", re.I)
+
 
 def _has_us_signal(text: str) -> bool:
     # 把常見分隔符號換成空格，這樣「-TX-」「/TX/」這種夾在網址裡的州名縮寫
     # 也能用同一套 word-boundary 規則比對到（見下面 url fallback 的說明）
     normalized = re.sub(r"[-_/]", " ", text)
     normalized = _MEXICO_BAJA_GUARD.sub(" ", normalized)
+    normalized = _LOCALE_CODE_GUARD.sub(" ", normalized)
     if re.search(r"\bunited states\b|\busa\b|\bu\.s\.a?\.\b|\bremote\b", normalized, re.I):
         return True
     for name in US_STATE_NAMES:
