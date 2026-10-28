@@ -30,7 +30,15 @@ from scrapers import (
     fetch_oracle_hcm_description,
 )
 from scorer import should_include, is_intern, is_allowed_cycle, is_us_based, grade_fit, cycle_rank
-from notion_writer import get_existing_urls, write_job, build_why_it_fits, build_posted_note, is_big_tech
+from notion_writer import (
+    get_existing_urls,
+    write_job,
+    build_why_it_fits,
+    build_posted_note,
+    is_big_tech,
+    get_all_pages,
+    archive_page,
+)
 
 
 _COMPANY_SUFFIXES = (" inc.", " inc", " llc", " corp.", " corp", " corporation", " co.", " ltd.", " ltd")
@@ -199,6 +207,41 @@ def deduplicate(jobs: list[dict]) -> list[dict]:
         seen_urls.add(dkey)
         unique.append(job)
     return unique
+
+
+def self_heal_duplicates() -> int:
+    """執行結尾自動跑一次：抓出兩個資料庫目前所有非封存頁面，用跟寫入時
+    同一套 _dedup_key() 規則分組，每組只留建立時間最早那一筆，其餘自動
+    封存（軟刪除，可逆）。
+
+    2026-10 之前重複都是靠使用者發現、再請人跑一次性腳本手動清，每次都要
+    重新診斷一遍。這裡把同一套邏輯收進爬蟲本身，每次執行都自動跑，往後
+    不管是哪個原因造成的重複（正規化規則本身的邊界案例、網址被 ATS 改版、
+    或任何目前還沒遇過的新模式），都會在下一次執行時被這個安全網自動抓到
+    並清掉，不用再回來手動跑診斷腳本。只留最早那筆，永遠不會動到真正最舊
+    的原始版本。"""
+    pages = get_all_pages()
+
+    by_key = {}
+    for p in pages:
+        url = _strip_tracking_params(_resolve_short_link(p["url"]))
+        key = _dedup_key(url)
+        if not key:
+            continue
+        by_key.setdefault(key, []).append(p)
+
+    archived = 0
+    for key, members in by_key.items():
+        if len(members) < 2:
+            continue
+        members.sort(key=lambda m: m["created_time"])
+        for victim in members[1:]:
+            if archive_page(victim["id"]):
+                archived += 1
+            else:
+                print(f"  ⚠️  自動清重複：封存失敗 {victim['id']}")
+
+    return archived
 
 
 def run():
@@ -449,6 +492,14 @@ def run():
     print(f"  跳過 (分數不足): {stats['skipped_low_score']}")
     print(f"  寫入失敗: {stats['failed']}")
     print("=" * 50 + "\n")
+
+    # 7. 自動清重複（安全網，見 self_heal_duplicates() 說明）
+    print("🧹 自動檢查並清除重複職缺...")
+    try:
+        healed = self_heal_duplicates()
+        print(f"  自動封存 {healed} 筆重複職缺\n")
+    except Exception as e:
+        print(f"  ⚠️  自動清重複失敗（不影響這次已寫入的職缺）: {e}\n")
 
 
 if __name__ == "__main__":

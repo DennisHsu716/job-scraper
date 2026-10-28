@@ -40,6 +40,22 @@ def _post_with_retry(url: str, payload: dict):
     return resp
 
 
+def _patch_with_retry(url: str, payload: dict):
+    """跟 _post_with_retry() 同樣的重試邏輯，但給 PATCH（封存頁面用）。"""
+    resp = None
+    for attempt in range(_MAX_RETRIES):
+        resp = requests.patch(url, headers=HEADERS, json=payload)
+        if resp.status_code == 200:
+            return resp
+        if resp.status_code != 429 and resp.status_code < 500:
+            return resp
+        if attempt < _MAX_RETRIES - 1:
+            retry_after = resp.headers.get("Retry-After")
+            delay = float(retry_after) if retry_after else _RETRY_BACKOFF_SECONDS[attempt]
+            time.sleep(delay)
+    return resp
+
+
 def is_big_tech(company: str) -> bool:
     company_lower = company.lower()
     return any(bt in company_lower for bt in BIG_TECH_COMPANIES)
@@ -88,6 +104,56 @@ def get_existing_urls() -> set:
             cursor = data.get("next_cursor")
 
     return existing
+
+
+def get_all_pages() -> list[dict]:
+    """抓出兩個資料庫目前所有「非封存」頁面的 id／Job URL／建立時間，給
+    scraper.py 的 self_heal_duplicates() 用來自動找出並清掉重複職缺——
+    2026-10 發現使用者得自己手動開一次性腳本才能清重複，這裡把同一套邏輯
+    收進爬蟲本身每次執行都自動跑一次，不用再手動要求。跟 get_existing_urls()
+    一樣的分頁＋重試＋失敗就噴例外：漏頁會讓自動清重複漏掉真正的重複，
+    寧可整次失敗也不要默默漏掉。"""
+    pages = []
+
+    for db_id in (NOTION_DB_JOBS, NOTION_DB_BIGTECH):
+        url = f"https://api.notion.com/v1/databases/{db_id}/query"
+        has_more = True
+        cursor = None
+
+        while has_more:
+            payload = {"page_size": 100}
+            if cursor:
+                payload["start_cursor"] = cursor
+            resp = _post_with_retry(url, payload)
+            if resp.status_code != 200:
+                raise RuntimeError(
+                    f"get_all_pages() 查詢 {db_id} 失敗（重試後仍是 {resp.status_code}），"
+                    f"拒絕用不完整的結果繼續，避免自動清重複誤判：{resp.text[:300]}"
+                )
+            data = resp.json()
+
+            for result in data.get("results", []):
+                if result.get("archived"):
+                    continue
+                props = result.get("properties", {})
+                job_url = props.get("Job URL", {}).get("url", "") or ""
+                if job_url:
+                    pages.append({
+                        "id": result["id"],
+                        "url": job_url,
+                        "created_time": result.get("created_time", ""),
+                    })
+
+            has_more = data.get("has_more", False)
+            cursor = data.get("next_cursor")
+
+    return pages
+
+
+def archive_page(page_id: str) -> bool:
+    """把一筆頁面標成封存（軟刪除，可逆）。回傳 True = 成功。"""
+    resp = _patch_with_retry(f"https://api.notion.com/v1/pages/{page_id}", {"archived": True})
+    return resp.status_code == 200
 
 
 def write_job(

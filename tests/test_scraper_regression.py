@@ -108,3 +108,46 @@ def test_fetch_oracle_hcm_description_parses_url_and_joins_fields():
     assert "edbz.fa.us2.oraclecloud.com" in called_url
     assert "Id=25018736" in called_url
     assert "siteNumber=CX" in called_url
+
+
+# ─── self_heal_duplicates() — 2026-10：重複每次都要使用者發現、請人手動跑
+# 一次性腳本才能清，這裡收進爬蟲本身每次執行自動跑一次，不用再手動要求 ──
+
+def test_self_heal_duplicates_keeps_earliest_and_archives_rest():
+    pages = [
+        {"id": "newest", "url": "https://a.com/job/1", "created_time": "2026-10-28T00:00:00.000Z"},
+        {"id": "oldest", "url": "https://a.com/job/1", "created_time": "2026-10-26T00:00:00.000Z"},
+        {"id": "middle", "url": "https://a.com/job/1", "created_time": "2026-10-27T00:00:00.000Z"},
+        {"id": "unrelated", "url": "https://a.com/job/2", "created_time": "2026-10-28T00:00:00.000Z"},
+    ]
+    archived_ids = []
+    with patch.object(scraper, "get_all_pages", return_value=pages), patch.object(
+        scraper, "archive_page", side_effect=lambda pid: archived_ids.append(pid) or True
+    ):
+        healed = scraper.self_heal_duplicates()
+
+    assert healed == 2
+    assert set(archived_ids) == {"newest", "middle"}
+
+
+def test_self_heal_duplicates_resolves_workday_aliases_before_grouping():
+    pages = [
+        {
+            "id": "alias",
+            "url": "https://acme.wd1.myworkdayjobs.com/en-US/Acme/job/Remote/Engineer_R-1234",
+            "created_time": "2026-10-28T00:00:00.000Z",
+        },
+        {
+            "id": "original",
+            "url": "https://acme.wd1.myworkdayjobs.com/acme_careers/job/Remote/Engineer_R-1234-1",
+            "created_time": "2026-10-25T00:00:00.000Z",
+        },
+    ]
+    archived_ids = []
+    with patch.object(scraper, "get_all_pages", return_value=pages), patch.object(
+        scraper, "archive_page", side_effect=lambda pid: archived_ids.append(pid) or True
+    ):
+        healed = scraper.self_heal_duplicates()
+
+    assert healed == 1
+    assert archived_ids == ["alias"]

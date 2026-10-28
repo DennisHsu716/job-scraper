@@ -53,3 +53,60 @@ def test_get_existing_urls_raises_instead_of_returning_partial_result():
             assert False, "應該要噴例外，不能悄悄回傳不完整的結果"
         except RuntimeError:
             pass
+
+
+# ─── get_all_pages() 給 self_heal_duplicates() 用，要跟 get_existing_urls()
+# 一樣可靠：漏頁會讓自動清重複漏掉真正的重複，寧可整次失敗也不要悄悄漏掉 ──
+
+def test_get_all_pages_skips_archived_and_returns_created_time():
+    page1 = MagicMock(status_code=200)
+    page1.json.return_value = {
+        "results": [
+            {
+                "id": "page-a",
+                "archived": False,
+                "created_time": "2026-10-26T00:00:00.000Z",
+                "properties": {"Job URL": {"url": "https://a.com/1"}},
+            },
+            {
+                "id": "page-b",
+                "archived": True,
+                "created_time": "2026-10-27T00:00:00.000Z",
+                "properties": {"Job URL": {"url": "https://a.com/2"}},
+            },
+        ],
+        "has_more": False,
+        "next_cursor": None,
+    }
+    empty_db = MagicMock(status_code=200)
+    empty_db.json.return_value = {"results": [], "has_more": False, "next_cursor": None}
+
+    with patch.object(notion_writer.time, "sleep"), patch.object(
+        notion_writer.requests, "post", side_effect=[page1, empty_db]
+    ):
+        pages = notion_writer.get_all_pages()
+
+    assert pages == [{"id": "page-a", "url": "https://a.com/1", "created_time": "2026-10-26T00:00:00.000Z"}]
+
+
+def test_get_all_pages_raises_instead_of_returning_partial_result():
+    always_fails = MagicMock(status_code=500, headers={}, text="server error")
+
+    with patch.object(notion_writer.time, "sleep"), patch.object(
+        notion_writer.requests, "post", return_value=always_fails
+    ):
+        try:
+            notion_writer.get_all_pages()
+            assert False, "應該要噴例外，不能悄悄回傳不完整的結果"
+        except RuntimeError:
+            pass
+
+
+def test_archive_page_retries_transient_error():
+    rate_limited = MagicMock(status_code=429, headers={})
+    ok = MagicMock(status_code=200)
+
+    with patch.object(notion_writer.time, "sleep"), patch.object(
+        notion_writer.requests, "patch", side_effect=[rate_limited, ok]
+    ):
+        assert notion_writer.archive_page("page-a") is True
