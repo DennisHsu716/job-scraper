@@ -45,6 +45,36 @@ def test_workday_reqid_with_internal_hyphen_not_mistaken_for_repost_suffix():
     assert scraper._dedup_key(a) != scraper._dedup_key(b)
 
 
+# ─── Indeed 的 jk= 不是穩定識別碼，同一職缺每次重新爬到的網址都不一樣 ──────
+# 2026-10-28：Aurora Innovation 同一個 ML Research Intern 職缺，JobSpy 10/27
+# 爬到 jk=7a57851db3d30273、10/28 爬到 jk=b2f69bc51cedd9dd，網址完全不同，
+# 純網址比對（含 Workday 別名收斂）都抓不到是同一筆。改成這種網址有公司／
+# 標題可用時，用 (公司,標題) 當 key。
+
+def test_indeed_viewjob_same_company_title_is_duplicate_despite_different_jk():
+    a = "https://www.indeed.com/viewjob?jk=7a57851db3d30273"
+    b = "https://www.indeed.com/viewjob?jk=b2f69bc51cedd9dd"
+    key_a = scraper._dedup_key(a, "Aurora Innovation", "Behavior & Planning (ML Research) Intern")
+    key_b = scraper._dedup_key(b, "Aurora Innovation", "Behavior & Planning (ML Research) Intern")
+    assert key_a == key_b
+
+
+def test_indeed_viewjob_different_company_is_not_merged():
+    a = "https://www.indeed.com/viewjob?jk=7a57851db3d30273"
+    b = "https://www.indeed.com/viewjob?jk=b2f69bc51cedd9dd"
+    key_a = scraper._dedup_key(a, "Aurora Innovation", "Software Engineer Intern")
+    key_b = scraper._dedup_key(b, "Waymo", "Software Engineer Intern")
+    assert key_a != key_b
+
+
+def test_indeed_viewjob_without_metadata_falls_back_to_url():
+    """沒有公司／標題可用時（例如舊資料結構），退回用網址本身當 key，
+    不要整個崩掉或誤判成同一筆。"""
+    a = "https://www.indeed.com/viewjob?jk=7a57851db3d30273"
+    b = "https://www.indeed.com/viewjob?jk=b2f69bc51cedd9dd"
+    assert scraper._dedup_key(a) != scraper._dedup_key(b)
+
+
 # ─── go.vansh.nyc 短網址的目的地對 HEAD request 回 403 ─────────────────────
 # 2026-10：短網址解析原本要求目的地 status_code < 400 才採用解開的網址，
 # 但某些目的地（例如 Old Mission 的 Greenhouse 自訂網域）的反爬蟲機制對

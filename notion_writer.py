@@ -106,13 +106,23 @@ def get_existing_urls() -> set:
     return existing
 
 
+def _parse_role_title(role: str, company: str) -> str:
+    """write_job() 把 Role 欄位存成 "{title} @ {company}"，這裡還原回純
+    title，給需要拿標題去比對（例如 Indeed 的 (公司,標題) 去重）的地方用。
+    還原不出來（格式跟預期不一樣）就回傳整個 role，寧可比對不到也不要猜錯。"""
+    suffix = f" @ {company}"
+    if company and role.endswith(suffix):
+        return role[: -len(suffix)]
+    return role
+
+
 def get_all_pages() -> list[dict]:
-    """抓出兩個資料庫目前所有「非封存」頁面的 id／Job URL／建立時間，給
-    scraper.py 的 self_heal_duplicates() 用來自動找出並清掉重複職缺——
-    2026-10 發現使用者得自己手動開一次性腳本才能清重複，這裡把同一套邏輯
-    收進爬蟲本身每次執行都自動跑一次，不用再手動要求。跟 get_existing_urls()
-    一樣的分頁＋重試＋失敗就噴例外：漏頁會讓自動清重複漏掉真正的重複，
-    寧可整次失敗也不要默默漏掉。"""
+    """抓出兩個資料庫目前所有「非封存」頁面的 id／Job URL／建立時間／公司／
+    標題，給 scraper.py 的 self_heal_duplicates() 跟 run() 的「是否已存在」
+    檢查共用——2026-10 發現使用者得自己手動開一次性腳本才能清重複，這裡把
+    同一套邏輯收進爬蟲本身每次執行都自動跑一次，不用再手動要求。跟
+    get_existing_urls() 一樣的分頁＋重試＋失敗就噴例外：漏頁會讓自動清重複
+    漏掉真正的重複，寧可整次失敗也不要默默漏掉。"""
     pages = []
 
     for db_id in (NOTION_DB_JOBS, NOTION_DB_BIGTECH):
@@ -137,12 +147,17 @@ def get_all_pages() -> list[dict]:
                     continue
                 props = result.get("properties", {})
                 job_url = props.get("Job URL", {}).get("url", "") or ""
-                if job_url:
-                    pages.append({
-                        "id": result["id"],
-                        "url": job_url,
-                        "created_time": result.get("created_time", ""),
-                    })
+                if not job_url:
+                    continue
+                company = "".join(t.get("plain_text", "") for t in props.get("Company", {}).get("rich_text", []))
+                role = "".join(t.get("plain_text", "") for t in props.get("Role", {}).get("title", []))
+                pages.append({
+                    "id": result["id"],
+                    "url": job_url,
+                    "created_time": result.get("created_time", ""),
+                    "company": company,
+                    "title": _parse_role_title(role, company),
+                })
 
             has_more = data.get("has_more", False)
             cursor = data.get("next_cursor")

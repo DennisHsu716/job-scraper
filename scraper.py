@@ -31,7 +31,6 @@ from scrapers import (
 )
 from scorer import should_include, is_intern, is_allowed_cycle, is_us_based, grade_fit, cycle_rank
 from notion_writer import (
-    get_existing_urls,
     write_job,
     build_why_it_fits,
     build_posted_note,
@@ -149,11 +148,26 @@ _WORKDAY_URL_RE = re.compile(
 )
 _WORKDAY_REPOST_SUFFIX = re.compile(r"-\d{1,2}$")
 
+# 2026-10 實測發現：Indeed 的 jk= 不是穩定的職缺識別碼——同一個真實職缺被
+# JobSpy 在不同天重新爬到時，Indeed 常常給出完全不同的 jk（例如 Aurora
+# Innovation 的同一個 intern 職缺，10/27 爬到 jk=7a57851db3d30273，10/28
+# 爬到 jk=b2f69bc51cedd9dd）。這跟其他別名問題不一樣：不是「同一職缺有多種
+# 網址寫法」，而是「網址本身每次爬都會變」，不管網址比對規則怎麼寫都不可能
+# 靠網址抓到是同一筆。只能退回去用 (公司, 標題) 當識別——跨公司同職缺撞
+# 名的風險比其他情況高一點（沒有地點可以一起比對，Notion 也沒存地點），
+# 但 Indeed 這個識別碼完全不可靠，不這麼做的話同一個職缺只要持續在 Indeed
+# 上開著，每天都會被重複寫入一次。
+_INDEED_VIEWJOB_RE = re.compile(r"^https://(?:www\.)?indeed\.com/viewjob\b")
 
-def _dedup_key(url: str) -> str:
-    """把網址轉成去重比對用的 key（不是拿來寫入 Notion 的顯示網址，那個還是
-    用原本清理過的真實網址）。目前只有 Workday 需要特殊處理，見上面說明；
-    其他來源網址本身就是唯一識別，直接原樣當 key。"""
+
+def _dedup_key(url: str, company: str = "", title: str = "") -> str:
+    """把網址（必要時搭配公司／標題）轉成去重比對用的 key（不是拿來寫入
+    Notion 的顯示網址，那個還是用原本清理過的真實網址）。Workday 跟 Indeed
+    需要特殊處理，見上面說明；其他來源網址本身就是唯一識別，直接原樣當
+    key。"""
+    if _INDEED_VIEWJOB_RE.match(url) and company and title:
+        return f"indeed:{_normalize_company(company)}:{_normalize_title(title)}"
+
     m = _WORKDAY_URL_RE.match(url)
     if not m:
         return url
@@ -196,7 +210,7 @@ def deduplicate(jobs: list[dict]) -> list[dict]:
         url = _strip_tracking_params(_resolve_short_link(job.get("url", "")))
         if not url:
             continue
-        dkey = _dedup_key(url)
+        dkey = _dedup_key(url, job.get("company", ""), job.get("title", ""))
         if dkey in seen_urls:
             continue
         if job.get("_source") in _AGGREGATOR_SOURCES:
@@ -225,7 +239,7 @@ def self_heal_duplicates() -> int:
     by_key = {}
     for p in pages:
         url = _strip_tracking_params(_resolve_short_link(p["url"]))
-        key = _dedup_key(url)
+        key = _dedup_key(url, p.get("company", ""), p.get("title", ""))
         if not key:
             continue
         by_key.setdefault(key, []).append(p)
@@ -285,15 +299,20 @@ def run():
     all_jobs = deduplicate(all_jobs)
     print(f"\n📋 去重後共 {len(all_jobs)} 個職缺")
 
-    # 3. 抓 Notion 已存在的 URL
+    # 3. 抓 Notion 已存在的職缺
     print("📂 檢查 Notion 已存在職缺...")
     # 現有存進 Notion 的舊資料裡有些是帶著追蹤參數的網址（修這個 bug之前寫
     # 進去的），這裡也要正規化成一樣的乾淨版，不然新抓到的乾淨網址對不到
     # 舊的帶參數網址，還是會被當成新職缺重複寫一次。同樣道理，也要套一次
-    # _dedup_key() 做 Workday 別名收斂（見上面說明），不然同一個 requisition
-    # 今天用 site slug A 寫進 Notion，明天爬蟲抓到 site slug B 的版本還是會
-    # 被當成新職缺。
-    existing_keys = {_dedup_key(_strip_tracking_params(u)) for u in get_existing_urls()}
+    # _dedup_key() 做 Workday 別名收斂／Indeed (公司,標題) 收斂（見上面
+    # 說明），不然同一個 requisition 今天用 site slug A 寫進 Notion，明天
+    # 爬蟲抓到 site slug B 的版本，或是同一個 Indeed 職缺明天被爬到的 jk=
+    # 又不一樣，還是會被當成新職缺。用 get_all_pages() 而不是
+    # get_existing_urls()，因為 Indeed 這個 key 需要公司／標題，光網址不夠。
+    existing_keys = {
+        _dedup_key(_strip_tracking_params(p["url"]), p.get("company", ""), p.get("title", ""))
+        for p in get_all_pages()
+    }
     print(f"  已存在 {len(existing_keys)} 筆")
 
     # 4. 先評分所有候選
@@ -325,7 +344,7 @@ def run():
         location = job.get("location", "")
 
         # 跳過已存在
-        if _dedup_key(url) in existing_keys:
+        if _dedup_key(url, company, title) in existing_keys:
             stats["skipped_existing"] += 1
             continue
 

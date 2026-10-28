@@ -58,7 +58,7 @@ def test_get_existing_urls_raises_instead_of_returning_partial_result():
 # ─── get_all_pages() 給 self_heal_duplicates() 用，要跟 get_existing_urls()
 # 一樣可靠：漏頁會讓自動清重複漏掉真正的重複，寧可整次失敗也不要悄悄漏掉 ──
 
-def test_get_all_pages_skips_archived_and_returns_created_time():
+def test_get_all_pages_skips_archived_and_parses_company_title():
     page1 = MagicMock(status_code=200)
     page1.json.return_value = {
         "results": [
@@ -66,7 +66,11 @@ def test_get_all_pages_skips_archived_and_returns_created_time():
                 "id": "page-a",
                 "archived": False,
                 "created_time": "2026-10-26T00:00:00.000Z",
-                "properties": {"Job URL": {"url": "https://a.com/1"}},
+                "properties": {
+                    "Job URL": {"url": "https://a.com/1"},
+                    "Company": {"rich_text": [{"plain_text": "Aurora Innovation"}]},
+                    "Role": {"title": [{"plain_text": "ML Research Intern @ Aurora Innovation"}]},
+                },
             },
             {
                 "id": "page-b",
@@ -86,7 +90,22 @@ def test_get_all_pages_skips_archived_and_returns_created_time():
     ):
         pages = notion_writer.get_all_pages()
 
-    assert pages == [{"id": "page-a", "url": "https://a.com/1", "created_time": "2026-10-26T00:00:00.000Z"}]
+    assert pages == [{
+        "id": "page-a",
+        "url": "https://a.com/1",
+        "created_time": "2026-10-26T00:00:00.000Z",
+        "company": "Aurora Innovation",
+        "title": "ML Research Intern",
+    }]
+
+
+def test_parse_role_title_strips_company_suffix():
+    assert notion_writer._parse_role_title("ML Research Intern @ Aurora Innovation", "Aurora Innovation") == \
+        "ML Research Intern"
+
+
+def test_parse_role_title_falls_back_to_whole_role_on_mismatch():
+    assert notion_writer._parse_role_title("ML Research Intern", "Aurora Innovation") == "ML Research Intern"
 
 
 def test_get_all_pages_raises_instead_of_returning_partial_result():
