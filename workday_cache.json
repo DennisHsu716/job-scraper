@@ -1200,12 +1200,10 @@
     "site": "austal"
   },
   "austincc": {
-    "version": "wd1",
-    "site": "external"
+    "failed_at": 1794262167.7727463
   },
   "austintexas": {
-    "version": "wd5",
-    "site": "coa_careers"
+    "failed_at": 1794262169.9072988
   },
   "australiancricket": {
     "version": "wd105",
@@ -1410,7 +1408,7 @@
   },
   "bannerhealth": {
     "version": "wd108",
-    "site": "careers"
+    "site": "Careers"
   },
   "barclays": {
     "version": "wd3",
@@ -1646,8 +1644,7 @@
     "failed_at": 1794259641.0908782
   },
   "beneva": {
-    "version": "wd10",
-    "site": "benevasite_carriere"
+    "failed_at": 1794262210.0384011
   },
   "bentley": {
     "failed_at": 1794259647.5449603
@@ -1674,7 +1671,7 @@
   },
   "bestwestern": {
     "version": "wd1",
-    "site": "careers"
+    "site": "Careers"
   },
   "betmgminc": {
     "version": "wd5",
@@ -1682,7 +1679,7 @@
   },
   "beyondmeat": {
     "version": "wd1",
-    "site": "external_careers"
+    "site": "External_Careers"
   },
   "bf": {
     "version": "wd5",
@@ -1719,8 +1716,7 @@
     "site": "global"
   },
   "biltmore": {
-    "version": "wd108",
-    "site": "biltmorecareers"
+    "failed_at": 1794262240.4079459
   },
   "binus": {
     "version": "wd3",
@@ -1992,8 +1988,7 @@
     "site": "careers"
   },
   "broadviewfcu": {
-    "version": "wd1",
-    "site": "broadviewfcucareers"
+    "failed_at": 1794262267.0897923
   },
   "brocku": {
     "version": "wd3",
@@ -2025,7 +2020,7 @@
   },
   "brownhealth": {
     "version": "wd12",
-    "site": "external_careers"
+    "site": "External_Careers"
   },
   "brown": {
     "failed_at": 1794259690.2977228
@@ -2050,8 +2045,7 @@
     "site": "bso"
   },
   "bsu": {
-    "version": "wd12",
-    "site": "external"
+    "failed_at": 1794262267.2840705
   },
   "btisolutions": {
     "version": "wd12",
@@ -2134,7 +2128,7 @@
   },
   "cabotcorp": {
     "version": "wd12",
-    "site": "careers"
+    "site": "Careers"
   },
   "cabrini": {
     "version": "wd3",
@@ -2192,8 +2186,7 @@
     "site": "perceptive"
   },
   "camacollc": {
-    "version": "wd108",
-    "site": "camaco"
+    "failed_at": 1794262302.6298394
   },
   "cambiahealth": {
     "failed_at": 1794259725.7246795
@@ -2215,8 +2208,7 @@
     "site": "cambro_careers"
   },
   "camdennational": {
-    "version": "wd12",
-    "site": "cnb-careers"
+    "failed_at": 1794262304.8786192
   },
   "campaignmonitor": {
     "version": "wd5",
@@ -2297,8 +2289,7 @@
     "site": "capital_one"
   },
   "capitalpower": {
-    "version": "wd10",
-    "site": "external"
+    "failed_at": 1794262310.0696537
   },
   "capita": {
     "version": "wd3",
@@ -3555,8 +3546,7 @@
     "site": "datarobot_external_careers"
   },
   "datasite": {
-    "version": "wd1",
-    "site": "datasite"
+    "failed_at": 1794262028.902588
   },
   "datev": {
     "version": "wd3",
@@ -8063,8 +8053,7 @@
     "site": "metsagroup_summer_jobs"
   },
   "mfs": {
-    "version": "wd1",
-    "site": "mfs-careers"
+    "failed_at": 1794262101.0288801
   },
   "mgic": {
     "version": "wd5",
@@ -10347,8 +10336,7 @@
     "site": "rac-wa"
   },
   "radiancetech": {
-    "version": "wd12",
-    "site": "radiance_external"
+    "failed_at": 1794262104.3841405
   },
   "radiosystemscorporation": {
     "version": "wd501",
@@ -11779,8 +11767,7 @@
     "site": "careers"
   },
   "spscommerce": {
-    "version": "wd108",
-    "site": "sps"
+    "failed_at": 1794262135.430371
   },
   "spw": {
     "version": "wd3",
@@ -11827,8 +11814,7 @@
     "site": "standardtextile"
   },
   "standoutforgood": {
-    "version": "wd12",
-    "site": "standoutforgood"
+    "failed_at": 1794262090.426115
   },
   "stanfordhealthcare": {
     "version": "wd5",
