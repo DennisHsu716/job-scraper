@@ -186,3 +186,75 @@ def test_unrelated_date_stamp_in_jd_does_not_trigger_wrong_cycle():
 
 def test_explicit_disallowed_cycle_with_season_word_still_excluded():
     assert scorer.is_allowed_cycle("Software Engineer Intern", "This role is for Summer 2026.") is False
+
+
+# ─── has_explicit_no_sponsor() 漏掉的真實「不贊助」措辭 ─────────────────────
+# 2026-11 實測：EXPLICIT_NO_SPONSOR_PHRASES 是固定片語清單，一週內就漏掉
+# 75 筆真的不贊助簽證的職缺（CME Group／Samsung／Highmark Health／PTC／
+# NBCUniversal／Vertiv，各自用詞都不一樣，見 _has_declarative_sponsor_
+# negation() 的說明）。改成逐句掃描陳述句裡「sponsor 附近有否定詞」，不再
+# 靠片語清單追趕每一種新講法。這裡用當時實際抓到的原文片段當測試案例，
+# 確保以後不會又退回漏掉這些真實案例的狀態。
+
+def test_cme_group_unable_to_provide_sponsorship_is_explicit():
+    description = (
+        "Sponsorship Qualifications: Please note that our company is unable "
+        "to provide employment sponsorship for this position and can only "
+        "consider candidates who are legally authorized to work in the "
+        "United States without sponsorship assistance (CPT, H1B, F1, L, etc.)."
+    )
+    assert scorer.has_explicit_no_sponsor(description) is True
+
+
+def test_samsung_not_eligible_for_immigration_sponsorship_is_explicit():
+    description = "Position Summary This role is not eligible for immigration sponsorship."
+    assert scorer.has_explicit_no_sponsor(description) is True
+
+
+def test_highmark_we_do_not_offer_visa_sponsorship_is_explicit():
+    description = (
+        "Applicants must be authorized to work in the U.S. independently. "
+        "At this time, we do not offer visa sponsorship for this role."
+    )
+    assert scorer.has_explicit_no_sponsor(description) is True
+
+
+def test_ptc_not_eligible_for_employment_based_immigration_sponsorship_is_explicit():
+    description = (
+        "This position is not eligible for employment-based immigration "
+        "sponsorship. Applicants must be authorized to work in the United "
+        "States without requiring current or future sponsorship from PTC."
+    )
+    assert scorer.has_explicit_no_sponsor(description) is True
+
+
+def test_nbcuniversal_must_not_require_work_visa_sponsorship_is_explicit():
+    description = (
+        "Must be presently authorized to work for any employer in the "
+        "United States and must not require work visa sponsorship from "
+        "NBCUniversal now or in the future to retain authorization to work "
+        "in the United States."
+    )
+    assert scorer.has_explicit_no_sponsor(description) is True
+
+
+def test_vertiv_not_a_position_for_which_sponsorship_will_be_provided_is_explicit():
+    description = (
+        "Vertiv will only employ those who are legally authorized to work "
+        "in the United States. This is not a position for which sponsorship "
+        "will be provided."
+    )
+    assert scorer.has_explicit_no_sponsor(description) is True
+
+
+def test_eeo_questionnaire_sentence_about_sponsorship_is_not_explicit():
+    """問卷句是在問應徵者自己的狀態，不是公司拒絕贊助，不能排除——只能
+    靠 has_uncertain_visa_language() 標記提醒，不能直接排除職缺。"""
+    description = "Are you authorized to work in the United States without requiring sponsorship now or in the future?"
+    assert scorer.has_explicit_no_sponsor(description) is False
+    assert scorer.has_uncertain_visa_language("Software Engineer Intern", description) is True
+
+
+def test_eeo_questionnaire_sentence_without_question_mark_is_not_explicit():
+    description = "Do you now or will you in the future require sponsorship for employment authorization"
+    assert scorer.has_explicit_no_sponsor(description) is False

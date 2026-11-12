@@ -703,15 +703,63 @@ def has_uncertain_visa_language(title: str, description: str) -> bool:
     return False
 
 
+_SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+")
+# EEO 標準問卷句（"Will you now or in the future require sponsorship for
+# employment visa status?"／"Do you require sponsorship...?"）是在問應徵者
+# 自己的狀態，不是公司明講拒絕贊助，不能排除。這種問卷句的共通特徵是「對
+# 應徵者發問」：要嘛以 do/does/are/is/will/would/can/could/have/has + you
+# 開頭，要嘛整句以問號結尾。公司自己聲明「不贊助」的句子永遠是陳述句，不會
+# 符合這個特徵，用這個規則來分辨兩者，不需要每句話自己判斷是不是問卷句。
+_QUESTION_LEAD_RE = re.compile(r"^(?:do|does|are|is|will|would|can|could|have|has)\s+you\b")
+
+
+def _has_declarative_sponsor_negation(description: str) -> bool:
+    """
+    2026-11 實測發現：公司明講不贊助簽證的句子用詞變化多到列不完固定片語
+    （"our company is unable to provide employment sponsorship"／"this role
+    is not eligible for immigration sponsorship"／"we do not offer visa
+    sponsorship for this role"／"without requiring current or future
+    sponsorship from {公司名}"...），光維護 EXPLICIT_NO_SPONSOR_PHRASES
+    的固定片語清單永遠追不完，一週內就漏掉 75 筆（CME Group／Samsung／
+    Highmark Health／PTC／NBCUniversal／Vertiv 各自用詞都不一樣）。
+
+    改成逐句掃描：任何一句話裡「sponsor」附近出現否定詞（跟
+    has_uncertain_visa_language() 同一套 VISA_NEGATION_WORDS／
+    VISA_PROXIMITY_WINDOW），而且那句話不是在問應徵者問題（見
+    _QUESTION_LEAD_RE 說明），就當作公司自己的陳述句，直接排除。這樣不管
+    公司怎麼換字眼表達「不贊助」，只要還是陳述句就抓得到，不用每發現一種
+    新講法就回來加一條片語。
+    """
+    negation_set = set(VISA_NEGATION_WORDS)
+    for sentence in _SENTENCE_SPLIT_RE.split(description):
+        s = sentence.strip()
+        if not s or "sponsor" not in s.lower():
+            continue
+        if s.endswith("?") or _QUESTION_LEAD_RE.match(s.lower()):
+            continue
+        words = re.findall(r"[a-z']+", s.lower())
+        sponsor_idxs = [i for i, w in enumerate(words) if w.startswith("sponsor")]
+        negation_idxs = [i for i, w in enumerate(words) if w in negation_set]
+        for si in sponsor_idxs:
+            for ni in negation_idxs:
+                if abs(si - ni) <= VISA_PROXIMITY_WINDOW:
+                    return True
+    return False
+
+
 def has_explicit_no_sponsor(description: str) -> bool:
     """
     偵測 JD 有沒有清楚、無歧義地講明「公司不贊助簽證」或「只收美國公民」。
-    跟 has_uncertain_visa_language() 不一樣：那個是靠字詞距離猜測、故意
-    保守（不拿來排除，怕誤殺 EEO 標準問卷句）；這裡是完整片語比對，訊號
-    清楚到可以直接排除，不需要人工確認。
+    跟 has_uncertain_visa_language() 不一樣：那個不分句子、不分陳述句或
+    問句，故意保守、只標記不排除；這裡先比對固定片語（涵蓋「必須是美國
+    公民」這種跟 sponsor 無關、沒有否定詞可抓的情況），再用
+    _has_declarative_sponsor_negation() 抓陳述句裡所有「sponsor 附近有
+    否定詞」的情況——兩者都訊號清楚到可以直接排除，不需要人工確認。
     """
     text_lower = description.lower()
-    return any(phrase in text_lower for phrase in EXPLICIT_NO_SPONSOR_PHRASES)
+    if any(phrase in text_lower for phrase in EXPLICIT_NO_SPONSOR_PHRASES):
+        return True
+    return _has_declarative_sponsor_negation(description)
 
 
 def _find_requirement_idxs(words: list[str]) -> list[int]:
