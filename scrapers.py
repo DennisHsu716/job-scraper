@@ -1612,11 +1612,72 @@ def scrape_big_tech_extended() -> list[dict]:
     return []
 
 
-# ─── JobSpy (Indeed + Google) ────────────────────────────────────────────────
+# ─── JobSpy (Indeed + Google + LinkedIn) ──────────────────────────────────────
+def _jobspy_rows_to_jobs(results, seen_company_title_location: set) -> list[dict]:
+    """把 JobSpy 回傳的 DataFrame 轉成內部 job dict，Indeed/Google/LinkedIn
+    共用同一套標題篩選／Big Tech 排除／(公司,標題,地點) 去重邏輯。"""
+    jobs = []
+    for _, row in results.iterrows():
+        title = str(row.get("title", "") or "")
+        company = str(row.get("company", "") or "")
+        job_url = str(row.get("job_url", "") or "")
+        description = str(row.get("description", "") or "")
+        location = str(row.get("location", "") or "")
+
+        if not _is_intern_title(title):
+            continue
+        if not title or not job_url or job_url == "nan":
+            continue
+
+        # Big Tech 公司已經有專屬官方爬蟲(scrape_big_tech() 等)直接
+        # 打官網 API/SSR 頁面，資料更完整也更即時。Indeed/Google Jobs/
+        # LinkedIn 上同一個官方職缺常被轉貼成幾十筆不同 job_url(同一職缺、
+        # 不同 jk= ID)，混進來只會造成同一份工作在 Notion 裡重複一堆筆，
+        # 所以這裡直接跳過，交給專屬爬蟲處理就好。
+        if any(bt in company.lower() for bt in BIG_TECH_COMPANIES):
+            continue
+
+        # 上面那個「同一職缺、不同 jk= ID」的問題其實不只發生在 Big
+        # Tech：search_terms 裡 5 個關鍵字互有重疊（"software
+        # engineer intern" 跟 "software developer intern" 常常
+        # 搜到同一批職缺），同一個真實職缺被不同關鍵字搜到時，
+        # Indeed 常給不同的 job_url，光靠外層 deduplicate() 的
+        # 網址比對抓不出來。2026-08 實測 L3Harris 一個職缺重複到
+        # 7 筆。這裡用「公司+標題+地點」在這次執行內先做一輪去重
+        # （不用網址，因為網址本來就是問題所在）——同公司同標題但
+        # 地點不同的職缺（例如很多城市都開的實習）還是視為不同職缺，
+        # 不會被誤刪。這個 set 是三個來源（indeed/google/linkedin）共用的，
+        # 同一職缺被不同站重複抓到時也會在這裡先擋掉一輪。
+        dedup_key = (company.lower().strip(), title.lower().strip(), location.lower().strip())
+        if dedup_key in seen_company_title_location:
+            continue
+        seen_company_title_location.add(dedup_key)
+
+        jobs.append({
+            "title": title,
+            "company": company,
+            "url": job_url,
+            "description": description,
+            "location": location,
+        })
+    return jobs
+
+
 def scrape_jobspy() -> list[dict]:
     """
-    用 JobSpy 爬 Indeed 和 Google Jobs
-    只用這兩個低風險來源，不用 LinkedIn/Glassdoor
+    用 JobSpy 爬 Indeed、Google Jobs、LinkedIn。
+
+    LinkedIn 跟 Indeed/Google 分開成兩個獨立的 scrape_jobs() 呼叫、各自
+    try/except，刻意不放進同一次呼叫：JobSpy 內部用 ThreadPoolExecutor
+    平行爬多個站，裡面任何一個站拋出例外（LinkedIn 訪客頁被限流時會拋
+    LinkedInException）都會讓 future.result() 往外炸、直接吃掉同一次呼叫
+    裡其他站（Indeed/Google）本來已經抓到的結果。分開呼叫可以保證 LinkedIn
+    不穩時不會連帶拖累原本穩定的 Indeed/Google。
+
+    LinkedIn 本身是爬公開訪客頁 HTML（不登入，見 jobspy/linkedin/__init__.py），
+    不會有帳號停權風險，但訪客頁有頻率限制，爬多了會被暫時封 IP。這裡故意
+    量壓低（比 Indeed/Google 少搜尋關鍵字、results_wanted 也比較小），先觀察
+    一段時間穩不穩，之後有需要再調整。
     """
     jobs = []
     seen_company_title_location = set()
@@ -1643,59 +1704,40 @@ def scrape_jobspy() -> list[dict]:
                     country_indeed="USA",
                 )
 
-                if results is None or results.empty:
-                    continue
-
-                for _, row in results.iterrows():
-                    title = str(row.get("title", "") or "")
-                    company = str(row.get("company", "") or "")
-                    job_url = str(row.get("job_url", "") or "")
-                    description = str(row.get("description", "") or "")
-                    location = str(row.get("location", "") or "")
-
-                    if not _is_intern_title(title):
-                        continue
-                    if not title or not job_url or job_url == "nan":
-                        continue
-
-                    # Big Tech 公司已經有專屬官方爬蟲(scrape_big_tech() 等)直接
-                    # 打官網 API/SSR 頁面，資料更完整也更即時。Indeed/Google Jobs
-                    # 上同一個官方職缺常被轉貼成幾十筆不同 job_url(同一職缺、
-                    # 不同 jk= ID)，混進來只會造成同一份工作在 Notion 裡重複一堆筆，
-                    # 所以這裡直接跳過，交給專屬爬蟲處理就好。
-                    if any(bt in company.lower() for bt in BIG_TECH_COMPANIES):
-                        continue
-
-                    # 上面那個「同一職缺、不同 jk= ID」的問題其實不只發生在 Big
-                    # Tech：search_terms 裡 5 個關鍵字互有重疊（"software
-                    # engineer intern" 跟 "software developer intern" 常常
-                    # 搜到同一批職缺），同一個真實職缺被不同關鍵字搜到時，
-                    # Indeed 常給不同的 job_url，光靠外層 deduplicate() 的
-                    # 網址比對抓不出來。2026-08 實測 L3Harris 一個職缺重複到
-                    # 7 筆。這裡用「公司+標題+地點」在這次執行內先做一輪去重
-                    # （不用網址，因為網址本來就是問題所在）——同公司同標題但
-                    # 地點不同的職缺（例如很多城市都開的實習）還是視為不同職缺，
-                    # 不會被誤刪。
-                    dedup_key = (company.lower().strip(), title.lower().strip(), location.lower().strip())
-                    if dedup_key in seen_company_title_location:
-                        continue
-                    seen_company_title_location.add(dedup_key)
-
-                    jobs.append({
-                        "title": title,
-                        "company": company,
-                        "url": job_url,
-                        "description": description,
-                        "location": location,
-                    })
+                if results is not None and not results.empty:
+                    jobs.extend(_jobspy_rows_to_jobs(results, seen_company_title_location))
 
                 time.sleep(3)  # 避免觸發 rate limit
 
             except Exception:
                 continue
 
+        linkedin_terms = [
+            "software engineer intern",
+            "machine learning intern",
+            "data science intern",
+        ]
+
+        for term in linkedin_terms:
+            try:
+                results = scrape_jobs(
+                    site_name=["linkedin"],
+                    search_term=term,
+                    location="United States",
+                    results_wanted=25,
+                    hours_old=168,  # 7 天內
+                )
+
+                if results is not None and not results.empty:
+                    jobs.extend(_jobspy_rows_to_jobs(results, seen_company_title_location))
+
+                time.sleep(5)  # LinkedIn 訪客頁限流比 Indeed/Google 更敏感，延遲拉長一點
+
+            except Exception:
+                continue
+
     except ImportError:
-        print("  ⚠️  JobSpy 未安裝，跳過 Indeed/Google 來源")
+        print("  ⚠️  JobSpy 未安裝，跳過 Indeed/Google/LinkedIn 來源")
     except Exception:
         pass
 
