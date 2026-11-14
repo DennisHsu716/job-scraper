@@ -485,7 +485,7 @@ def _scrape_greenhouse_single(slug: str, company_name: str) -> list[dict]:
         description = _clean_html(job.get("content", "") or "")
         location = job.get("location", {}).get("name", "") if isinstance(job.get("location"), dict) else ""
         if title and job_url:
-            jobs.append({"title": title, "company": company_name, "url": job_url, "description": description[:3000], "location": location})
+            jobs.append({"title": title, "company": company_name, "url": job_url, "description": description, "location": location})
     return jobs
 
 
@@ -526,7 +526,7 @@ def _scrape_ashby_single(slug: str, company_name: str) -> list[dict]:
             job_url = p.get("jobUrl", "")
             description = _clean_html(p.get("descriptionHtml", "") or "")
             if title and job_url:
-                jobs.append({"title": title, "company": company_name, "url": job_url, "description": description[:3000]})
+                jobs.append({"title": title, "company": company_name, "url": job_url, "description": description})
     except Exception:
         pass
     return jobs
@@ -566,7 +566,7 @@ def _scrape_lever_single(slug: str, company_name: str) -> list[dict]:
         categories = job.get("categories", {})
         location = categories.get("location", "") if isinstance(categories, dict) else ""
         if title and job_url:
-            jobs.append({"title": title, "company": company_name, "url": job_url, "description": description[:3000], "location": location})
+            jobs.append({"title": title, "company": company_name, "url": job_url, "description": description, "location": location})
     return jobs
 
 
@@ -912,7 +912,7 @@ def scrape_workable() -> list[dict]:
                     "title": title,
                     "company": company_name,
                     "url": job_url,
-                    "description": (description + " " + location_str)[:3000],
+                    "description": description + " " + location_str,
                 })
         time.sleep(0.3)
     return jobs
@@ -1013,7 +1013,7 @@ def scrape_remoteok() -> list[dict]:
                     "title": title,
                     "company": company,
                     "url": job_url,
-                    "description": (description + " " + tags)[:3000],
+                    "description": description + " " + tags,
                 })
     except Exception:
         pass
@@ -1041,7 +1041,7 @@ def scrape_aijobs() -> list[dict]:
                     "title": title,
                     "company": company,
                     "url": job_url,
-                    "description": description[:3000],
+                    "description": description,
                 })
     except Exception:
         pass
@@ -1135,7 +1135,7 @@ def _scrape_google_jobs() -> list[dict]:
                 "title": title,
                 "company": "Google",
                 "url": job_url,
-                "description": description[:3000],
+                "description": description,
                 "location": location,
             })
     except Exception:
@@ -1333,7 +1333,7 @@ def _scrape_netflix_jobs() -> list[dict]:
                 "title": title,
                 "company": "Netflix",
                 "url": job_url,
-                "description": description[:3000],
+                "description": description,
                 "location": location,
             })
     except Exception:
@@ -1442,7 +1442,7 @@ def _scrape_meta_jobs() -> list[dict]:
                 "title": title,
                 "company": "Meta",
                 "url": job_url,
-                "description": description[:3000],
+                "description": description,
                 "location": location,
             })
         except Exception:
@@ -1479,7 +1479,7 @@ def scrape_big_tech() -> list[dict]:
                 job_url = f"https://www.amazon.jobs/en/jobs/{job_id}" if job_id else ""
                 description = _clean_html(job.get("description", "") or "")
                 if title and job_url:
-                    jobs.append({"title": title, "company": "Amazon", "url": job_url, "description": description[:3000]})
+                    jobs.append({"title": title, "company": "Amazon", "url": job_url, "description": description})
     except Exception:
         pass
 
@@ -1586,7 +1586,7 @@ def scrape_simplify() -> list[dict]:
                     "title": title,
                     "company": company,
                     "url": job_url,
-                    "description": description[:3000],
+                    "description": description,
                     "location": location,
                 })
     except Exception:
@@ -1685,7 +1685,7 @@ def scrape_jobspy() -> list[dict]:
                         "title": title,
                         "company": company,
                         "url": job_url,
-                        "description": description[:3000],
+                        "description": description,
                         "location": location,
                     })
 

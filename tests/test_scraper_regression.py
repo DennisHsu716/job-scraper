@@ -91,6 +91,43 @@ def test_short_link_resolved_even_when_destination_blocks_head_request(monkeypat
     assert resolved == "https://www.oldmissioncapital.com/careers/?gh_jid=7796180003"
 
 
+# ─── 抓到的 JD 全文被砍到只剩前 3000 字 ────────────────────────────────────
+# 2026-11：has_explicit_no_sponsor() 從 2026-10 就已經是靠真的 JD 全文判斷
+# （見 test_scorer_regression.py），但多個來源（Greenhouse/Ashby/Lever/
+# Workable...）的 scrape 函式在組 job dict 時都把 description 砍到
+# description[:3000]。不贊助簽證/EEO 這類法務聲明幾乎都放在 JD 最後面
+# （資格要求、福利介紹之後），一篇正常長度的職缺說明常常輕鬆超過 3000 字，
+# 砍到 3000 字等於把這句話砍掉——has_explicit_no_sponsor() 永遠看不到它，
+# 篩選形同沒接上。實測 Sony（US Internships Public Careers Site）的 JD
+# 全文 21889 字，不贊助簽證聲明在第 19586 字，砍到 3000 字後完全消失。
+# 改成不要在抓取階段就先砍：Gemini 相關的 semantic_score()/grade_fit()
+# 本來就各自有自己的截斷（[:2000]／[:4000]），不靠這裡的 3000 字上限控制
+# 成本，拿掉這裡的截斷不會增加 Gemini 花費。
+
+def test_scrape_greenhouse_keeps_full_description_past_3000_chars():
+    long_body = "Build great things. " * 200  # 遠超過 3000 字
+    sponsor_clause = "At this time, we will not sponsor work visas for this role."
+    content = long_body + sponsor_clause
+    assert len(content) > 3000
+
+    fake_resp = MagicMock()
+    fake_resp.status_code = 200
+    fake_resp.json.return_value = {
+        "jobs": [{
+            "title": "Software Engineering Intern",
+            "absolute_url": "https://job-boards.greenhouse.io/acme/jobs/1",
+            "content": content,
+            "location": {"name": "Remote"},
+        }]
+    }
+
+    with patch.object(scrapers.requests, "get", return_value=fake_resp):
+        jobs = scrapers._scrape_greenhouse_single("acme", "Acme")
+
+    assert len(jobs) == 1
+    assert sponsor_clause in jobs[0]["description"]
+
+
 # ─── SmartRecruiters／Oracle HCM 搜尋 API 不含 JD 全文 ─────────────────────
 # 2026-10：跟 Workday 同一種問題（見 scrapers.fetch_workday_description()）。
 # scrape_smartrecruiters()／scrape_oracle_hcm() 的搜尋 API 回應裡 description
