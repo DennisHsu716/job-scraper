@@ -258,3 +258,33 @@ def test_eeo_questionnaire_sentence_about_sponsorship_is_not_explicit():
 def test_eeo_questionnaire_sentence_without_question_mark_is_not_explicit():
     description = "Do you now or will you in the future require sponsorship for employment authorization"
     assert scorer.has_explicit_no_sponsor(description) is False
+
+
+# ─── determine_resume() — Dennis 有 AI/SWE/Robotic 三份履歷，寫進 Notion 時
+# 自動猜一個預設值，讓他知道這筆大概該投哪一份 ──────────────────────────────
+
+def test_determine_resume_robotics_keyword_wins_even_with_software_wording():
+    """Robotics 職缺的 JD 通常也會提到 "software"（命中 SWE track 關鍵字），
+    不能讓它搶走 Robotic 判斷。"""
+    title = "Robotics Software Engineer Intern"
+    description = "Work on ROS2, motion planning, and manipulator control for our robot."
+    assert scorer.determine_resume(title, description) == "Robotic"
+
+
+def test_determine_resume_mle_track_maps_to_ai():
+    title = "Machine Learning Engineer Intern"
+    description = "Train deep learning models, PyTorch, NLP research."
+    assert scorer.determine_resume(title, description) == "AI"
+
+
+def test_determine_resume_swe_track_maps_to_swe():
+    title = "Software Engineer Intern"
+    description = "Build backend REST APIs with our platform team."
+    assert scorer.determine_resume(title, description) == "SWE"
+
+
+def test_determine_resume_dse_track_falls_back_to_swe():
+    """Dennis 沒有專門的 DSE 履歷，DSE 職缺退回 SWE 版。"""
+    title = "Data Science Intern"
+    description = "ETL pipelines and business intelligence analytics."
+    assert scorer.determine_resume(title, description) == "SWE"

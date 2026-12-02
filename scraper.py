@@ -29,7 +29,7 @@ from scrapers import (
     fetch_smartrecruiters_description,
     fetch_oracle_hcm_description,
 )
-from scorer import should_include, is_intern, is_allowed_cycle, is_us_based, grade_fit, cycle_rank
+from scorer import should_include, is_intern, is_allowed_cycle, is_us_based, grade_fit, cycle_rank, determine_resume
 from notion_writer import (
     write_job,
     build_why_it_fits,
@@ -469,6 +469,8 @@ def run():
             visa_note = "❓ JD 提到 sponsor 附近有否定詞，可能不贊助簽證，投之前務必確認"
             notes = f"{visa_note} {notes}".strip() if notes else visa_note
 
+        resume = determine_resume(title, job.get("description", ""), track)
+
         success = write_job(
             role=f"{title} @ {company}",
             company=company,
@@ -479,6 +481,7 @@ def run():
             notes=notes,
             fit_grade=fit_grade,
             fit_reason=fit_reason,
+            resume=resume,
         )
 
         if success:

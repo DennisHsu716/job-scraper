@@ -707,6 +707,20 @@ TRACK_KEYWORDS = {
     ],
 }
 
+# ─── 履歷版本關鍵字（AI / SWE / Robotic）──────────────────────────────────────
+# Dennis 準備了三份履歷（AI 版／SWE 版／Robotic 版，各自強調不同技能），爬蟲寫入
+# Notion 時用這組關鍵字猜一個預設的 Resume 欄位值，省得每筆都要自己判斷該用
+# 哪份，猜錯了自己在 Notion 上改掉就好。Robotics 職缺通常也會命中
+# TRACK_KEYWORDS 裡的 SWE/MLE 關鍵字（JD 常常也會提到 "software" 或
+# "machine learning"），所以 determine_resume()（見 scorer.py）會優先檢查
+# 這組關鍵字，命中就直接判成 Robotic，不會被 SWE/MLE 的字搶走。
+RESUME_ROBOTIC_KEYWORDS = [
+    "robot", "robotics", "ros2", "ros 2", "autonomous vehicle", "self-driving",
+    "drone", "uav", "auv", "manipulator", "manipulation", "motion planning",
+    "slam", "kinematics", "actuator", "mechatronics", "controls engineer",
+    "embedded systems", "firmware", "autonomy",
+]
+
 # ─── Workable 公司清單（slug → 公司名稱）─────────────────────────────────────
 WORKABLE_COMPANIES = {
     "openai": "OpenAI",

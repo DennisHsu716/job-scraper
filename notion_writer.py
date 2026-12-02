@@ -181,6 +181,7 @@ def write_job(
     notes: str = "",
     fit_grade: str = "",
     fit_reason: str = "",
+    resume: str = "",
 ) -> bool:
     """
     寫一筆職缺到 Notion
@@ -222,6 +223,11 @@ def write_job(
 
     if notes:
         properties["Notes"] = {"rich_text": [{"text": {"content": notes}}]}
+
+    # 爬蟲用 scorer.determine_resume() 猜的預設履歷版本（AI/SWE/Robotic），
+    # 只是個起點，Dennis 自己在 Notion 上可以隨時改掉，猜錯不是不可逆的事。
+    if resume:
+        properties["Resume"] = {"select": {"name": resume}}
 
     # career-ops 風格的推理式 CV 契合度評分（見 scorer.grade_fit()），A-E 等第，
     # 只在有評到分（grade_fit 沒失敗）時才寫，失敗就留空白，不寫錯誤值進去

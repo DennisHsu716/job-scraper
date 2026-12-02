@@ -11,7 +11,7 @@ import time
 import requests
 
 from config import (
-    CV_SKILLS, HARD_EXCLUDE, MIN_SCORE, TRACK_KEYWORDS, ALLOWED_CYCLES, INTERN_KEYWORDS,
+    CV_SKILLS, HARD_EXCLUDE, MIN_SCORE, TRACK_KEYWORDS, RESUME_ROBOTIC_KEYWORDS, ALLOWED_CYCLES, INTERN_KEYWORDS,
     GEMINI_API_KEYS, GEMINI_EMBEDDING_URL, GEMINI_EMBEDDING_MODEL,
     GEMINI_GENERATIVE_URL,
     SEMANTIC_WEIGHT, DENNIS_PROFILE_TEXT, DENNIS_RESUME_TEXT,
@@ -926,6 +926,27 @@ def determine_track(title: str, description: str) -> str:
             return track
 
     return "SWE"
+
+
+def determine_resume(title: str, description: str, track: str = "") -> str:
+    """
+    猜一個預設的履歷版本（AI / SWE / Robotic），寫進 Notion 的 Resume 欄位，
+    省得每筆職缺都要 Dennis 自己判斷該投哪一份——猜錯了他自己在 Notion 上
+    改掉就好，不是不可逆的決定。
+
+    Robotics 職缺通常也會命中 TRACK_KEYWORDS 裡的 SWE/MLE 關鍵字（JD 常常
+    也會提到 "software" 或 "machine learning"），所以先檢查 RESUME_ROBOTIC_
+    KEYWORDS，命中就直接判成 Robotic，不會被 SWE/MLE 的字搶走。沒命中的話
+    用 determine_track() 判斷的 SWE/MLE/DSE 對應：MLE → AI，SWE/DSE → SWE
+    （Dennis 沒有專門的 DSE 履歷，退回 SWE 版，因為 SWE 版履歷裡有 SQL）。
+    """
+    text = (title + " " + description).lower()
+    if any(kw in text for kw in RESUME_ROBOTIC_KEYWORDS):
+        return "Robotic"
+
+    if not track:
+        track = determine_track(title, description)
+    return "AI" if track == "MLE" else "SWE"
 
 
 def should_include(title: str, description: str, location: str = "", url: str = "") -> tuple[bool, int, str, str, bool]:
