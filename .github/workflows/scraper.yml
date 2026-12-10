@@ -19,42 +19,32 @@ permissions:
 
 jobs:
   scrape:
-    # 2026-12：LinkedIn（透過 jobspy）在 GitHub 雲端機器（機房 IP）上幾乎每次
-    # 都被判定成機器人、直接 429 擋掉（"blocked: use a proxy"），Indeed/Google
-    # 不受影響。改成跑在 Dennis 自己 Mac 上註冊的 self-hosted runner（住宅 IP），
-    # 觸發方式不變，還是 cron-job.org 打 API 觸發 workflow_dispatch，只是
-    # GitHub 把工作派給這台 runner 執行，不是它自己的雲端機器。
-    runs-on: self-hosted
+    # 2026-12：試過改成 self-hosted（Dennis 自己的 Mac）讓 LinkedIn 用住宅 IP
+    # 打，繞開 GitHub 雲端機器（機房 IP）幾乎每次都被 LinkedIn 429 擋掉
+    # （"blocked: use a proxy"）的問題。但當初會選 GitHub Actions 就是不想
+    # 占用本機資源（GPU 等），所以改回來用 GitHub 自己的雲端機器執行——代價
+    # 是 LinkedIn 那段會繼續被擋，但它是獨立 try/except、失敗不影響
+    # Indeed/Google 的結果（見 scrapers.scrape_jobspy()）。
+    runs-on: ubuntu-latest
     timeout-minutes: 120
-    # 這台 self-hosted runner 是背景服務（launchd）啟動的，不是登入 shell，
-    # 不會跑 /etc/profile 那套 path_helper，PATH 可能只有最陽春的系統路徑，
-    # 抓不到 Python framework 裝的 python3/pip3/playwright。明講一次完整
-    # PATH，不要賭這台機器的背景服務環境剛好有帶到。
-    env:
-      PATH: /Library/Frameworks/Python.framework/Versions/3.13/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      # 這是 self-hosted runner（Dennis 自己的 Mac），不像 GitHub 雲端機器
-      # 每次都是全新環境，機器上本來就已經裝好 Python 3.13 了（跟本機開發
-      # 用的是同一份）。改用機器上既有的 python3，不再用 actions/setup-python——
-      # 那個 action 會想把下載的 Python 解到 /Users/runner/hostedtoolcache
-      # （GitHub 雲端 macOS 機器的慣例路徑），但這台 runner 是用 dennis 這個
-      # 帳號跑的，沒有 /Users/runner 的寫入權限，就算用 env/.env 設
-      # RUNNER_TOOL_CACHE 想導去別的路徑，action 內部還是認定裝到那個
-      # 寫死的路徑，直接 mkdir 失敗。
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
 
       - name: Install dependencies
-        run: python3 -m pip install -r requirements.txt
+        run: pip install -r requirements.txt
 
       # Meta 的職缺頁面是純前端 SPA，沒有公開 API，只能用真的瀏覽器監聽
-      # 網路層回應（見 scrapers.py 的 _scrape_meta_jobs()）。
-      # 2026-12：改跑在 macOS self-hosted runner 上之後拿掉 --with-deps——
-      # 那個參數是用 apt-get 裝 Ubuntu 系統依賴，macOS 沒有 apt-get，裝了反而
-      # 會直接出錯；macOS 本身已經有無頭瀏覽器需要的系統函式庫，不用額外裝。
+      # 網路層回應（見 scrapers.py 的 _scrape_meta_jobs()）。--with-deps
+      # 順便裝 Ubuntu runner 上跑無頭瀏覽器需要的系統依賴，不然 chromium
+      # 常會因為缺系統函式庫直接啟動失敗。
       - name: Install Playwright Chromium
-        run: playwright install chromium
+        run: playwright install --with-deps chromium
 
       - name: Run scraper
         env:
