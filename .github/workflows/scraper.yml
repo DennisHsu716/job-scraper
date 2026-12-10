@@ -26,6 +26,14 @@ jobs:
     # GitHub 把工作派給這台 runner 執行，不是它自己的雲端機器。
     runs-on: self-hosted
     timeout-minutes: 120
+    # actions/setup-python 預設會想把下載的 Python 解到 /Users/runner/hostedtoolcache
+    # （GitHub 雲端 macOS 機器的慣例路徑），但這台 self-hosted runner 是用
+    # dennis 這個帳號跑的，沒有 /Users/runner 這個路徑的寫入權限，會直接
+    # mkdir 失敗。runner 的 .env 檔案在這個版本上測過沒有生效（背景服務的
+    # process env 沒帶進去），改成在這裡用 job-level env 明確指定一個這台
+    # runner 自己工作目錄底下、一定寫得進去的快取路徑。
+    env:
+      RUNNER_TOOL_CACHE: /Users/dennis/actions-runner/_work/_tool
     steps:
       - name: Checkout
         uses: actions/checkout@v4
