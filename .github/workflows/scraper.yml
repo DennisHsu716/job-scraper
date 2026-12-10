@@ -26,25 +26,27 @@ jobs:
     # GitHub 把工作派給這台 runner 執行，不是它自己的雲端機器。
     runs-on: self-hosted
     timeout-minutes: 120
-    # actions/setup-python 預設會想把下載的 Python 解到 /Users/runner/hostedtoolcache
-    # （GitHub 雲端 macOS 機器的慣例路徑），但這台 self-hosted runner 是用
-    # dennis 這個帳號跑的，沒有 /Users/runner 這個路徑的寫入權限，會直接
-    # mkdir 失敗。runner 的 .env 檔案在這個版本上測過沒有生效（背景服務的
-    # process env 沒帶進去），改成在這裡用 job-level env 明確指定一個這台
-    # runner 自己工作目錄底下、一定寫得進去的快取路徑。
+    # 這台 self-hosted runner 是背景服務（launchd）啟動的，不是登入 shell，
+    # 不會跑 /etc/profile 那套 path_helper，PATH 可能只有最陽春的系統路徑，
+    # 抓不到 Python framework 裝的 python3/pip3/playwright。明講一次完整
+    # PATH，不要賭這台機器的背景服務環境剛好有帶到。
     env:
-      RUNNER_TOOL_CACHE: /Users/dennis/actions-runner/_work/_tool
+      PATH: /Library/Frameworks/Python.framework/Versions/3.13/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.13"
+      # 這是 self-hosted runner（Dennis 自己的 Mac），不像 GitHub 雲端機器
+      # 每次都是全新環境，機器上本來就已經裝好 Python 3.13 了（跟本機開發
+      # 用的是同一份）。改用機器上既有的 python3，不再用 actions/setup-python——
+      # 那個 action 會想把下載的 Python 解到 /Users/runner/hostedtoolcache
+      # （GitHub 雲端 macOS 機器的慣例路徑），但這台 runner 是用 dennis 這個
+      # 帳號跑的，沒有 /Users/runner 的寫入權限，就算用 env/.env 設
+      # RUNNER_TOOL_CACHE 想導去別的路徑，action 內部還是認定裝到那個
+      # 寫死的路徑，直接 mkdir 失敗。
 
       - name: Install dependencies
-        run: pip install -r requirements.txt
+        run: python3 -m pip install -r requirements.txt
 
       # Meta 的職缺頁面是純前端 SPA，沒有公開 API，只能用真的瀏覽器監聽
       # 網路層回應（見 scrapers.py 的 _scrape_meta_jobs()）。
