@@ -19,7 +19,12 @@ permissions:
 
 jobs:
   scrape:
-    runs-on: ubuntu-latest
+    # 2026-12：LinkedIn（透過 jobspy）在 GitHub 雲端機器（機房 IP）上幾乎每次
+    # 都被判定成機器人、直接 429 擋掉（"blocked: use a proxy"），Indeed/Google
+    # 不受影響。改成跑在 Dennis 自己 Mac 上註冊的 self-hosted runner（住宅 IP），
+    # 觸發方式不變，還是 cron-job.org 打 API 觸發 workflow_dispatch，只是
+    # GitHub 把工作派給這台 runner 執行，不是它自己的雲端機器。
+    runs-on: self-hosted
     timeout-minutes: 120
     steps:
       - name: Checkout
@@ -34,11 +39,12 @@ jobs:
         run: pip install -r requirements.txt
 
       # Meta 的職缺頁面是純前端 SPA，沒有公開 API，只能用真的瀏覽器監聽
-      # 網路層回應（見 scrapers.py 的 _scrape_meta_jobs()）。--with-deps
-      # 順便裝 Ubuntu runner 上跑無頭瀏覽器需要的系統依賴，不然 chromium
-      # 常會因為缺系統函式庫直接啟動失敗。
+      # 網路層回應（見 scrapers.py 的 _scrape_meta_jobs()）。
+      # 2026-12：改跑在 macOS self-hosted runner 上之後拿掉 --with-deps——
+      # 那個參數是用 apt-get 裝 Ubuntu 系統依賴，macOS 沒有 apt-get，裝了反而
+      # 會直接出錯；macOS 本身已經有無頭瀏覽器需要的系統函式庫，不用額外裝。
       - name: Install Playwright Chromium
-        run: playwright install --with-deps chromium
+        run: playwright install chromium
 
       - name: Run scraper
         env:
