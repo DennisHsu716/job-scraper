@@ -219,7 +219,9 @@
     "rescale": "Rescale",
     "austinsensing": "Austinsensing",
     "american-housing": "American Housing",
-    "absci": "Absci"
+    "absci": "Absci",
+    "goaly": "Goaly",
+    "bayesianhealth": "Bayesianhealth"
   },
   "workday": {
     "cat": "Cat",
@@ -843,7 +845,8 @@
     "ulse": "Ulse",
     "starfish": "Starfish",
     "fireflyspace": "Fireflyspace",
-    "vhr-epri": "Vhr Epri"
+    "vhr-epri": "Vhr Epri",
+    "jbtm": "Jbtm"
   },
   "greenhouse": {
     "ctccampusboard": "Ctccampusboard",
@@ -1143,7 +1146,9 @@
     "merqube": "Merqube",
     "grvty": "Grvty",
     "nasdaq": "Nasdaq",
-    "crypticvector": "Crypticvector"
+    "crypticvector": "Crypticvector",
+    "forwardnetworks": "Forwardnetworks",
+    "redapt": "Redapt"
   },
   "lever": {
     "palantir": "Palantir",
@@ -1233,7 +1238,9 @@
     "spotify": "Spotify",
     "woven-by-toyota": "Woven By Toyota",
     "virginiagreen": "Virginiagreen",
-    "dodmg": "Dodmg"
+    "dodmg": "Dodmg",
+    "emersoncollective": "Emersoncollective",
+    "clearedge": "Clearedge"
   },
   "workable": {
     "al-warren-oil-company-inc": "Al Warren Oil Company Inc",
@@ -1280,6 +1287,7 @@
     "digital-control": "Digital Control",
     "pacific-defense": "Pacific Defense",
     "thorlabs": "Thorlabs",
-    "celsius": "Celsius"
+    "celsius": "Celsius",
+    "geoprobe": "Geoprobe"
   }
 }
