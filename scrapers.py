@@ -1200,40 +1200,50 @@ def _scrape_microsoft_jobs() -> list[dict]:
     （用真實瀏覽器監看網路請求 + 檢查 DOM 結構驗證過）。
     """
     jobs = []
-    url = "https://apply.careers.microsoft.com/careers?query=software+engineer+intern&sort_by=timestamp"
-    try:
-        resp = _safe_get(url)
-        if not resp:
-            return jobs
-
-        html = resp.text
-        # 職缺卡片：<a href="/careers/job/{position_id}...">...<div class="title-XXX">職稱</div>
-        # ...<div class="fieldValue-XXX">地點</div>...</a>
-        # class 後面的 hash 是編譯出來的，之後版本可能會變，所以只認 class 前綴
-        card_pattern = re.compile(r'<a\s+href="([^"]*?/careers/job/(\d+)[^"]*)"[^>]*>(.*?)</a>', re.DOTALL)
-        for m in card_pattern.finditer(html):
-            href, inner = m.group(1), m.group(3)
-            title_m = re.search(r'class="[^"]*\btitle-\w+\b[^"]*"[^>]*>([^<]+)<', inner)
-            if not title_m:
-                continue
-            title = title_m.group(1).strip()
-            if not title or not _is_intern_title(title):
+    seen_urls = set()
+    # 2026-12：原本只查 "software engineer intern" 這一組字，機器人相關職缺
+    # （標題可能是 "Robotics Software Engineer Intern" 之類）如果這組字沒湊到
+    # 足夠比重，可能擠不進單頁搜尋結果，所以另外補一組 "robotics engineer
+    # intern" 分開查、結果合併（用 job_url 去重，避免兩組字都查到同一筆）。
+    queries = ["software+engineer+intern", "robotics+engineer+intern"]
+    for query in queries:
+        url = f"https://apply.careers.microsoft.com/careers?query={query}&sort_by=timestamp"
+        try:
+            resp = _safe_get(url)
+            if not resp:
                 continue
 
-            loc_m = re.search(r'class="[^"]*\bfieldValue-\w+\b[^"]*"[^>]*>([^<]+)<', inner)
-            location = loc_m.group(1).strip() if loc_m else ""
+            html = resp.text
+            # 職缺卡片：<a href="/careers/job/{position_id}...">...<div class="title-XXX">職稱</div>
+            # ...<div class="fieldValue-XXX">地點</div>...</a>
+            # class 後面的 hash 是編譯出來的，之後版本可能會變，所以只認 class 前綴
+            card_pattern = re.compile(r'<a\s+href="([^"]*?/careers/job/(\d+)[^"]*)"[^>]*>(.*?)</a>', re.DOTALL)
+            for m in card_pattern.finditer(html):
+                href, inner = m.group(1), m.group(3)
+                title_m = re.search(r'class="[^"]*\btitle-\w+\b[^"]*"[^>]*>([^<]+)<', inner)
+                if not title_m:
+                    continue
+                title = title_m.group(1).strip()
+                if not title or not _is_intern_title(title):
+                    continue
 
-            job_url = href if href.startswith("http") else f"https://apply.careers.microsoft.com{href}"
+                loc_m = re.search(r'class="[^"]*\bfieldValue-\w+\b[^"]*"[^>]*>([^<]+)<', inner)
+                location = loc_m.group(1).strip() if loc_m else ""
 
-            jobs.append({
-                "title": title,
-                "company": "Microsoft",
-                "url": job_url,
-                "description": "",
-                "location": location,
-            })
-    except Exception:
-        pass
+                job_url = href if href.startswith("http") else f"https://apply.careers.microsoft.com{href}"
+                if job_url in seen_urls:
+                    continue
+                seen_urls.add(job_url)
+
+                jobs.append({
+                    "title": title,
+                    "company": "Microsoft",
+                    "url": job_url,
+                    "description": "",
+                    "location": location,
+                })
+        except Exception:
+            continue
 
     return jobs
 
@@ -1248,34 +1258,43 @@ def _scrape_tesla_jobs() -> list[dict]:
     直接抓 HTML 用正規表示式解析就好（用真實瀏覽器驗證過結構）。
     """
     jobs = []
-    url = "https://www.tesla.com/careers/search/?query=software+engineer+intern&site=US"
-    try:
-        resp = _safe_get(url)
-        if not resp:
-            return jobs
-
-        html_text = resp.text
-        card_pattern = re.compile(r'<a[^>]*class="[^"]*TitleLink[^"]*"[^>]*href="([^"]+)"[^>]*>([^<]+)</a>')
-        for m in card_pattern.finditer(html_text):
-            href, title = m.group(1), html.unescape(m.group(2)).strip()
-            if not title or not _is_intern_title(title):
+    seen_urls = set()
+    # 2026-12：原本只查 "software engineer intern"，另外補一組 "robotics
+    # engineer intern" 分開查、結果合併（用 job_url 去重），機器人相關職缺
+    # 標題可能湊不進單一關鍵字的單頁搜尋結果。
+    queries = ["software+engineer+intern", "robotics+engineer+intern"]
+    for query in queries:
+        url = f"https://www.tesla.com/careers/search/?query={query}&site=US"
+        try:
+            resp = _safe_get(url)
+            if not resp:
                 continue
 
-            tail = html_text[m.end(): m.end() + 600]
-            strongs = re.findall(r'<strong>([^<]*)</strong>', tail)
-            location = html.unescape(strongs[2]).strip() if len(strongs) >= 3 else (html.unescape(strongs[-1]).strip() if strongs else "")
+            html_text = resp.text
+            card_pattern = re.compile(r'<a[^>]*class="[^"]*TitleLink[^"]*"[^>]*href="([^"]+)"[^>]*>([^<]+)</a>')
+            for m in card_pattern.finditer(html_text):
+                href, title = m.group(1), html.unescape(m.group(2)).strip()
+                if not title or not _is_intern_title(title):
+                    continue
 
-            job_url = href if href.startswith("http") else f"https://www.tesla.com{href}"
+                tail = html_text[m.end(): m.end() + 600]
+                strongs = re.findall(r'<strong>([^<]*)</strong>', tail)
+                location = html.unescape(strongs[2]).strip() if len(strongs) >= 3 else (html.unescape(strongs[-1]).strip() if strongs else "")
 
-            jobs.append({
-                "title": title,
-                "company": "Tesla",
-                "url": job_url,
-                "description": "",
-                "location": location,
-            })
-    except Exception:
-        pass
+                job_url = href if href.startswith("http") else f"https://www.tesla.com{href}"
+                if job_url in seen_urls:
+                    continue
+                seen_urls.add(job_url)
+
+                jobs.append({
+                    "title": title,
+                    "company": "Tesla",
+                    "url": job_url,
+                    "description": "",
+                    "location": location,
+                })
+        except Exception:
+            continue
 
     return jobs
 
@@ -1292,52 +1311,59 @@ def _scrape_netflix_jobs() -> list[dict]:
     canonicalPositionUrl 可以直接拿來當作 job_url，不需要自己組網址。
     """
     jobs = []
-    url = "https://explore.jobs.netflix.net/careers?query=software+engineer+intern"
-    try:
-        resp = _safe_get(url)
-        if not resp:
-            return jobs
+    seen_urls = set()
+    # 2026-12：原本只查 "software engineer intern"，另外補一組 "robotics
+    # engineer intern" 分開查、結果合併（用 job_url 去重），機器人相關職缺
+    # 標題可能湊不進單一關鍵字的單頁搜尋結果。
+    queries = ["software+engineer+intern", "robotics+engineer+intern"]
+    for query in queries:
+        url = f"https://explore.jobs.netflix.net/careers?query={query}"
+        try:
+            resp = _safe_get(url)
+            if not resp:
+                continue
 
-        html_text = resp.text
-        code_blocks = re.findall(r"<code[^>]*>(.*?)</code>", html_text, re.DOTALL)
-        data = None
-        for block in code_blocks:
-            # <code> 標籤裡的內容可能被 HTML entity 編碼過（例如 &quot;），
-            # 要先 unescape 才能正確判斷跟解析 JSON
-            unescaped = html.unescape(block)
-            if '"positions"' in unescaped:
-                try:
-                    data = json.loads(unescaped)
-                    break
-                except Exception:
+            html_text = resp.text
+            code_blocks = re.findall(r"<code[^>]*>(.*?)</code>", html_text, re.DOTALL)
+            data = None
+            for block in code_blocks:
+                # <code> 標籤裡的內容可能被 HTML entity 編碼過（例如 &quot;），
+                # 要先 unescape 才能正確判斷跟解析 JSON
+                unescaped = html.unescape(block)
+                if '"positions"' in unescaped:
+                    try:
+                        data = json.loads(unescaped)
+                        break
+                    except Exception:
+                        continue
+            if not data:
+                continue
+
+            for p in data.get("positions", [])[:60]:
+                title = p.get("name", "")
+                if not title or not _is_intern_title(title):
                     continue
-        if not data:
-            return jobs
 
-        for p in data.get("positions", [])[:60]:
-            title = p.get("name", "")
-            if not title or not _is_intern_title(title):
-                continue
+                job_url = p.get("canonicalPositionUrl", "")
+                if not job_url:
+                    pid = p.get("id", "")
+                    job_url = f"https://explore.jobs.netflix.net/careers/job/{pid}" if pid else ""
+                if not job_url or job_url in seen_urls:
+                    continue
+                seen_urls.add(job_url)
 
-            job_url = p.get("canonicalPositionUrl", "")
-            if not job_url:
-                pid = p.get("id", "")
-                job_url = f"https://explore.jobs.netflix.net/careers/job/{pid}" if pid else ""
-            if not job_url:
-                continue
+                location = p.get("location", "") or ""
+                description = _clean_html(p.get("job_description", "") or "")
 
-            location = p.get("location", "") or ""
-            description = _clean_html(p.get("job_description", "") or "")
-
-            jobs.append({
-                "title": title,
-                "company": "Netflix",
-                "url": job_url,
-                "description": description,
-                "location": location,
-            })
-    except Exception:
-        pass
+                jobs.append({
+                    "title": title,
+                    "company": "Netflix",
+                    "url": job_url,
+                    "description": description,
+                    "location": location,
+                })
+        except Exception:
+            continue
 
     return jobs
 
