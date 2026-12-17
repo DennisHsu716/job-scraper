@@ -496,6 +496,8 @@ CV_SKILLS = {
         "nlp", "natural language processing", "transformer", "llm",
         "automation", "automated testing",
         "agentic", "langchain", "langgraph",
+        "vla", "vision-language-action", "vision-language model", "vlm",
+        "multimodal",
     ],
     # 有但不是核心 — +4 分
     "medium": [
@@ -689,6 +691,12 @@ TRACK_KEYWORDS = {
         "machine learning", "ml engineer", "deep learning", "ai engineer",
         "research scientist", "nlp", "computer vision", "reinforcement learning",
         "model", "training", "inference", "pytorch", "tensorflow",
+        # 2026-12：VLA（vision-language-action，機器人／具身智能領域常見的
+        # 多模態模型）這種業界縮寫 Indeed/Google 搜尋根本比對不到，所以沒放進
+        # 主動搜尋關鍵字（見 scrapers.scrape_jobspy()），但職缺如果是透過別的
+        # 字被抓到，這裡要能通過 has_track_signal()，不然會被當無關領域排除。
+        "vla", "vision-language-action", "vision-language model", "vlm",
+        "multimodal",
     ],
     "DSE": [
         "data science", "data scientist", "data analyst", "quantitative",

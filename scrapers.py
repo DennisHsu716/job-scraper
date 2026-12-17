@@ -1205,7 +1205,7 @@ def _scrape_microsoft_jobs() -> list[dict]:
     # （標題可能是 "Robotics Software Engineer Intern" 之類）如果這組字沒湊到
     # 足夠比重，可能擠不進單頁搜尋結果，所以另外補一組 "robotics engineer
     # intern" 分開查、結果合併（用 job_url 去重，避免兩組字都查到同一筆）。
-    queries = ["software+engineer+intern", "robotics+engineer+intern"]
+    queries = ["software+engineer+intern", "robotics+engineer+intern", "computer+vision+intern"]
     for query in queries:
         url = f"https://apply.careers.microsoft.com/careers?query={query}&sort_by=timestamp"
         try:
@@ -1262,7 +1262,7 @@ def _scrape_tesla_jobs() -> list[dict]:
     # 2026-12：原本只查 "software engineer intern"，另外補一組 "robotics
     # engineer intern" 分開查、結果合併（用 job_url 去重），機器人相關職缺
     # 標題可能湊不進單一關鍵字的單頁搜尋結果。
-    queries = ["software+engineer+intern", "robotics+engineer+intern"]
+    queries = ["software+engineer+intern", "robotics+engineer+intern", "computer+vision+intern"]
     for query in queries:
         url = f"https://www.tesla.com/careers/search/?query={query}&site=US"
         try:
@@ -1315,7 +1315,7 @@ def _scrape_netflix_jobs() -> list[dict]:
     # 2026-12：原本只查 "software engineer intern"，另外補一組 "robotics
     # engineer intern" 分開查、結果合併（用 job_url 去重），機器人相關職缺
     # 標題可能湊不進單一關鍵字的單頁搜尋結果。
-    queries = ["software+engineer+intern", "robotics+engineer+intern"]
+    queries = ["software+engineer+intern", "robotics+engineer+intern", "computer+vision+intern"]
     for query in queries:
         url = f"https://explore.jobs.netflix.net/careers?query={query}"
         try:
@@ -1718,6 +1718,7 @@ def scrape_jobspy() -> list[dict]:
             "software developer intern",
             "AI engineer intern",
             "robotics engineer intern",
+            "computer vision intern",
         ]
 
         for term in search_terms:
@@ -1744,6 +1745,7 @@ def scrape_jobspy() -> list[dict]:
             "machine learning intern",
             "data science intern",
             "robotics engineer intern",
+            "computer vision intern",
         ]
 
         # 2026-12：LinkedIn 訪客頁在 GitHub Actions 的機房 IP 上幾乎每次都被
