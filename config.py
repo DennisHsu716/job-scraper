@@ -704,6 +704,12 @@ TRACK_KEYWORDS = {
         "software", "developer", "programmer", "programming", "coding",
         "computer science", "devops", "site reliability", "cloud engineer",
         "cybersecurity", "security engineer",
+        # 2026-12：純機器人職缺（JD 沒另外提到 "software"／"machine learning"
+        # 這些字）原本會被 has_track_signal() 當成無關領域直接排除，即使
+        # Dennis 有專門的 Robotic 履歷版本。這裡沒有獨立的 Robotics track，
+        # 先併進 SWE（只是為了讓它通過 has_track_signal() 這道門檻，不會被
+        # 排除；真正該用哪份履歷是由 scorer.determine_resume() 另外判斷的）。
+        "robotics", "robot", "robotic", "ros2", "ros 2", "autonomous systems",
     ],
 }
 

@@ -1691,6 +1691,7 @@ def scrape_jobspy() -> list[dict]:
             "data science intern",
             "software developer intern",
             "AI engineer intern",
+            "robotics engineer intern",
         ]
 
         for term in search_terms:
@@ -1716,6 +1717,7 @@ def scrape_jobspy() -> list[dict]:
             "software engineer intern",
             "machine learning intern",
             "data science intern",
+            "robotics engineer intern",
         ]
 
         # 2026-12：LinkedIn 訪客頁在 GitHub Actions 的機房 IP 上幾乎每次都被
