@@ -51,6 +51,7 @@ jobs:
           NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+          WEBSHARE_PROXIES: ${{ secrets.WEBSHARE_PROXIES }}
         run: python3 scraper.py
 
       # 快取檔案（分批進度、已知公司、評分快取）要存回 repo，下次執行才接得上，

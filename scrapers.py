@@ -1718,6 +1718,16 @@ def scrape_jobspy() -> list[dict]:
             "data science intern",
         ]
 
+        # 2026-12：LinkedIn 訪客頁在 GitHub Actions 的機房 IP 上幾乎每次都被
+        # 429 擋掉（"blocked: use a proxy"）。改用 Webshare 免費方案的機房
+        # proxy（10 組，GitHub Secret WEBSHARE_PROXIES 存成逗號分隔的
+        # "user:pass@ip:port" 清單）繞過去——不保證一定有用（還是機房 IP，
+        # 只是換一個供應商），但至少不是跟 GitHub 自己共用、已經被大量濫用
+        # 到全部拉黑的那個 IP 池。沒設這個 secret 就維持原本不帶 proxy 的行為。
+        linkedin_proxies = [
+            p.strip() for p in os.environ.get("WEBSHARE_PROXIES", "").split(",") if p.strip()
+        ] or None
+
         for term in linkedin_terms:
             try:
                 results = scrape_jobs(
@@ -1726,6 +1736,7 @@ def scrape_jobspy() -> list[dict]:
                     location="United States",
                     results_wanted=25,
                     hours_old=168,  # 7 天內
+                    proxies=linkedin_proxies,
                 )
 
                 if results is not None and not results.empty:
