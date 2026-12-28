@@ -55,100 +55,22 @@ SEMANTIC_WEIGHT = 0.3
 GEMINI_GENERATIVE_MODEL = "models/gemini-flash-lite-latest"
 GEMINI_GENERATIVE_URL = f"https://generativelanguage.googleapis.com/v1beta/{GEMINI_GENERATIVE_MODEL}:generateContent"
 
-# 用來跟每個職缺做語意比對的「你的技能/經歷摘要」
-# 改履歷之後記得回來更新這段，程式會自動偵測內容有沒有變、變了才重新算 embedding
-DENNIS_PROFILE_TEXT = """
-***REMOVED***
-***REMOVED***
-***REMOVED***
-***REMOVED***
-***REMOVED***
-***REMOVED***
-***REMOVED***
-***REMOVED***
-***REMOVED***
-***REMOVED***
-***REMOVED***
-***REMOVED***
-***REMOVED***
-***REMOVED***
-***REMOVED***
-""".strip()
+# 用來跟每個職缺做語意比對的「你的技能/經歷摘要」。
+# 這份摘要含個人資訊，所以不寫死在程式碼裡（repo 是 public，寫死會公開）。
+# 本機：填在 .env 的 PROFILE_TEXT（支援多行，用雙引號包住整段）。
+# GitHub Actions：設成 repo 的 Secret PROFILE_TEXT。
+# 改履歷之後記得回來更新 .env 和 Secret，程式會自動偵測內容有沒有變、變了才重新算 embedding。
+DENNIS_PROFILE_TEXT = os.environ.get("PROFILE_TEXT", "").strip()
 
-# 履歷全文（從 ShaoHuang_Hsu(SWE).pdf 讀出來的，改履歷之後記得回來更新這段）。
+# 履歷全文（從 ShaoHuang_Hsu(SWE).pdf 讀出來的）。含姓名/電話/地址/Email 等個資，
+# 所以不寫死在程式碼裡（repo 是 public，寫死會公開）。
+# 本機：填在 .env 的 RESUME_TEXT（支援多行，用雙引號包住整段）。
+# GitHub Actions：設成 repo 的 Secret RESUME_TEXT。改履歷後記得同步更新兩邊。
 # 只給 scorer.grade_fit()（Gemini 推理式評分）用，DENNIS_PROFILE_TEXT 那份精簡
 # 摘要繼續給 embedding 語意比對用，兩個用途不一樣、不要合併：embedding 那邊
 # 東西太長反而稀釋語意向量的準確度，推理評分則是資訊越完整（公司名稱、任職
 # 時間、量化成果、學校/GPA）判斷資歷等級跟經驗契合度才會越準。
-DENNIS_RESUME_TEXT = """
-***REMOVED***
-***REMOVED***
-
-***REMOVED***
-***REMOVED***
-***REMOVED***
-***REMOVED***
-***REMOVED***
-
-***REMOVED***
-***REMOVED***
-***REMOVED***
-***REMOVED***
-***REMOVED***
-
-***REMOVED***
-***REMOVED***
-***REMOVED***
-***REMOVED***
-***REMOVED***
-***REMOVED***
-***REMOVED***
-***REMOVED***
-***REMOVED***
-
-***REMOVED***
-***REMOVED***
-***REMOVED***
-***REMOVED***
-***REMOVED***
-***REMOVED***
-***REMOVED***
-***REMOVED***
-
-***REMOVED***
-***REMOVED***
-***REMOVED***
-***REMOVED***
-***REMOVED***
-***REMOVED***
-***REMOVED***
-
-***REMOVED***
-***REMOVED***
-***REMOVED***
-***REMOVED***
-***REMOVED***
-***REMOVED***
-***REMOVED***
-***REMOVED***
-***REMOVED***
-
-***REMOVED***
-***REMOVED***
-***REMOVED***
-***REMOVED***
-***REMOVED***
-***REMOVED***
-***REMOVED***
-***REMOVED***
-***REMOVED***
-
-***REMOVED***
-***REMOVED***
-***REMOVED***
-***REMOVED***
-***REMOVED***
-""".strip()
+DENNIS_RESUME_TEXT = os.environ.get("RESUME_TEXT", "").strip()
 
 # ─── 週期優先順序 ──────────────────────────────────────────────────────────────
 # 只收錄這些週期，順序代表優先度

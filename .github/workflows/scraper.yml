@@ -52,6 +52,9 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
           WEBSHARE_PROXIES: ${{ secrets.WEBSHARE_PROXIES }}
+          # 履歷摘要／全文含個資，不寫死在 config.py（repo 已公開），改從 Secret 注入
+          PROFILE_TEXT: ${{ secrets.PROFILE_TEXT }}
+          RESUME_TEXT: ${{ secrets.RESUME_TEXT }}
         run: python3 scraper.py
 
       # 快取檔案（分批進度、已知公司、評分快取）要存回 repo，下次執行才接得上，
